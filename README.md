@@ -82,6 +82,10 @@ Each round has its own format (stored as JSON per question):
 - **Collectief geheugen**: `answers[5]`, `image`, `video` (YouTube URL)
 - **Finale**: `question`, `answers[5]`
 
+### Writing new question sets
+
+[`quizmaster/`](quizmaster/) has a playbook per round and a checker that validates a new set against the game's own rules, finds repeats of earlier questions and checks that videos and images work: `python -m quizmaster.check draft.json --against-db --check-links --out new-set.json`. Import the result with the editor's backup restore.
+
 ### Best Practices
 
 - Use **YouTube URLs** for videos (auto-extracts thumbnails)
@@ -146,6 +150,7 @@ Tests run on every pull request (GitHub Actions).
 │   ├── static/            # CSS, JS, sounds, images
 │   └── templates/         # HTML templates
 ├── erik/                  # Game logic (De Slimste Mens)
+├── quizmaster/            # Round playbooks and question set checker
 ├── gameshow/              # Base gameshow framework
 ├── supabase/migrations/   # Database schema changes
 └── requirements.txt       # Python dependencies
