@@ -12,7 +12,9 @@ def create_app(question_set=None, player_names=None, debug=False):
 	"""Create the application. With a question set and players, a game starts right away."""
 	app = Flask(__name__)
 	app.debug = debug
-	app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY') or secrets.token_hex(32)
+	# Signs the editor login cookie; random (logs editors out on restart) when not set
+	app.config['SECRET_KEY'] = (os.environ.get('SECRET_KEY') or os.environ.get('EDITOR_SECRET_KEY')
+								or secrets.token_hex(32))
 	app.config['MAX_CONTENT_LENGTH'] = 25 * 1024 * 1024  # uploads
 	app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
 	app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'

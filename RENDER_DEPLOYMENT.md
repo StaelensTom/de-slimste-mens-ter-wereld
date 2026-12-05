@@ -19,7 +19,7 @@ Keep a **single worker** (`-w 1`): the running game lives in memory. `python dsm
 |---|---|
 | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
 | `SUPABASE_SERVICE_KEY` | the project's **secret** key (`sb_secret_...`) from Supabase → Project Settings → API Keys |
-| `SECRET_KEY` | any long random string (generated automatically when deployed from `render.yaml`). Without it, editors are logged out at every restart |
+| `SECRET_KEY` (or `EDITOR_SECRET_KEY`) | any long random string (generated automatically when deployed from `render.yaml`). Without it, editors are logged out at every restart |
 | `EDITOR_PASSWORD` | password for the question editor. Without it the editor is open to anyone |
 | `PYTHON_VERSION` | `3.12.8` |
 
