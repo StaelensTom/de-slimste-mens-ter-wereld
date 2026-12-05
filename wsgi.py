@@ -5,11 +5,8 @@ import os
 from app import create_app, socketio
 
 # Create the Flask app
-app = create_app(
-    questions_directory=None,  # Will be selected via web interface
-    player_names=None,  # Will be entered via web interface
-    debug=False
-)
+# The question set and players are chosen on the landing page
+app = create_app(debug=False)
 
 if __name__ == "__main__":
     # This is only used for local development

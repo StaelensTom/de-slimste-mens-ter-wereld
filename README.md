@@ -24,32 +24,23 @@ This repository was forked from [AntheSevenants](https://github.com/AntheSevenan
 
 ## 🚀 Deployment on Render (Free Tier)
 
-This application can be deployed for **free** on [Render](https://render.com):
+The game runs on [Render](https://render.com) and stores all questions in [Supabase](https://supabase.com). See [RENDER_DEPLOYMENT.md](RENDER_DEPLOYMENT.md) for the full setup.
 
-1. **Fork this repository** to your GitHub account
-2. **Create a Render account** at [render.com](https://render.com)
-3. **Create a new Web Service**:
-   - Connect your GitHub repository
-   - Select the forked repository
-   - Render will auto-detect the Python environment
-   - Deploy with default settings
-4. **Access your game** at the provided Render URL
+### Where questions are stored
 
-### ⚠️ Storage Limitations
+Supabase is the **only** place questions live:
+- Questions: tables `question_sets` and `questions` (one row per question, JSON data per round format)
+- Uploaded images: Storage bucket `question-media`, referenced by their public URL
+- The template set `default` is copied when you create a new set; its sample media ship with the app in `app/static/media/`
 
-Render's free tier has **limited ephemeral storage**. To avoid issues:
-- ✅ **Use YouTube URLs** for videos (Open deur, Collectief geheugen)
-- ✅ **Use image URLs** from external sources (Imgur, image hosting services)
-- ❌ **Avoid uploading** large files directly to the server
-
-The question editor supports both uploads and URLs, but **URLs are strongly recommended** for production use.
+Nothing is stored on Render's disk, so deploys and restarts never lose questions.
 
 ## 🎮 How to Play
 
 ### Setup
 
 1. **Navigate to the landing page** at your deployed URL
-2. **Select a question set** from the available directories
+2. **Select a question set**
 3. **Enter player names** (2-4 players recommended)
 4. **Click "Start Game"**
 
@@ -74,29 +65,22 @@ Both views stay synchronized in real-time!
 ### Online Editor
 
 1. Navigate to **"Beheer vragenlijsten"** (Manage Questions)
-2. Select a question set to edit
-3. Create or modify questions for each round
-4. Click **"Opslaan"** (Save) to save changes locally in browser
-5. Click **"💾 Bewaar naar server"** to sync to GitHub (requires manual Render deploy)
+2. Select a question set and a round
+3. Create or modify questions
+4. Click **"💾 Opslaan"**: the round is saved to the database in one step. If someone else saved the same round in the meantime, the editor asks before overwriting.
 
-### ⚠️ Protected Question Sets
-
-The following question sets are **protected** and cannot be overwritten:
-- `default` - Template question set
-- `template` - Example question set
-
-These sets are safe from accidental changes and serve as references for creating your own question sets.
+The `default` set is the template for new sets and can't be deleted.
 
 ### Question Format
 
-Each round has its own JSON file with specific formats:
+Each round has its own format (stored as JSON per question):
 
-- **3-6-9.json**: Questions with point values and answers
-- **Open deur.json**: Questions with YouTube URLs and multiple answers
-- **Puzzel.json**: Word puzzles with hints and keywords
-- **Galerij.json**: Image URLs with corresponding answers
-- **Collectief geheugen.json**: YouTube URLs with lists of answers
-- **Finale.json**: Final round questions with answers
+- **3-6-9**: `question`, `answer` (15 questions)
+- **Open deur**: `question`, `answers[4]`, `image`, `video` (YouTube URL)
+- **Puzzel**: `keywords[]`, `answer`
+- **Galerij**: `images[10]`, `answers[10]`
+- **Collectief geheugen**: `answers[5]`, `image`, `video` (YouTube URL)
+- **Finale**: `question`, `answers[5]`
 
 ### Best Practices
 
@@ -125,16 +109,21 @@ Each round has its own JSON file with specific formats:
    pip install -r requirements.txt
    ```
 
-3. Run the application:
+3. Create a `.env` file (never commit it) with your Supabase settings:
+   ```
+   SUPABASE_URL=https://<project-ref>.supabase.co
+   SUPABASE_SERVICE_KEY=sb_secret_...
+   ```
+
+4. Run the application:
    ```bash
    python dsmtw.py
    ```
 
-4. Open your browser at `http://localhost:5000`
+5. Open your browser at `http://localhost:10965`
 
 ## 🎨 Customization
 
-- **Question sets**: Create new folders with JSON files for custom question sets
 - **Styling**: Modify CSS in `app/static/css/`
 - **Sounds**: Replace audio files in `app/static/sounds/`
 - **Game logic**: Edit Python files in `erik/` and `gameshow/`
@@ -144,12 +133,12 @@ Each round has its own JSON file with specific formats:
 ```
 ├── app/                    # Flask application
 │   ├── main/              # Routes and socket events
+│   ├── question_store.py  # All Supabase reads and writes
 │   ├── static/            # CSS, JS, sounds, images
 │   └── templates/         # HTML templates
 ├── erik/                  # Game logic (De Slimste Mens)
 ├── gameshow/              # Base gameshow framework
-├── default/               # Default question set
-├── [custom-sets]/         # Your custom question sets
+├── supabase/migrations/   # Database schema changes
 └── requirements.txt       # Python dependencies
 ```
 

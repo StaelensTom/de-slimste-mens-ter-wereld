@@ -21,19 +21,14 @@
 							</div>
 							<div class="card-body">
 								<div class="list-group" id="questionSetsList">
-									{% for dir in question_dirs %}
-									<button class="list-group-item list-group-item-action" 
-											onclick="selectQuestionSet('{{ dir }}')">
-										📁 {{ dir }}
-									</button>
-									{% endfor %}
+									<div class="text-muted">Laden...</div>
 								</div>
 							</div>
 						</div>
 						
 						<div class="card mt-3" id="filesCard" style="display: none;">
 							<div class="card-header d-flex justify-content-between align-items-center">
-								<h5>Bestanden in <span id="selectedSetName"></span></h5>
+								<h5>Rondes van <span id="selectedSetName"></span></h5>
 								<button class="btn btn-danger btn-sm" id="deleteSetBtn" onclick="deleteQuestionSet()" style="display: none;">
 									🗑️ Verwijder set
 								</button>
@@ -48,8 +43,8 @@
 					<div class="col-md-8">
 						<div class="card" id="editorCard" style="display: none;">
 							<div class="card-header d-flex justify-content-between align-items-center">
-								<h5>Bewerk: <span id="currentFileName"></span></h5>
-								<button class="btn btn-success" onclick="saveQuestions()">💾 Opslaan</button>
+								<h5>Bewerk: <span id="currentFileName"></span> <small id="unsavedBadge" class="badge bg-warning text-dark" style="display: none;">niet opgeslagen</small></h5>
+								<button class="btn btn-success" id="saveBtn" onclick="saveQuestions()">💾 Opslaan</button>
 							</div>
 							<div class="card-body">
 								<div id="questionsEditor"></div>
@@ -60,7 +55,7 @@
 						<div class="card" id="welcomeCard">
 							<div class="card-body text-center p-5">
 								<h3>Welkom bij de Vragenlijst Editor</h3>
-								<p class="text-muted">Selecteer een vragenset en bestand om te beginnen met bewerken.</p>
+								<p class="text-muted">Selecteer een vragenset en een ronde om te beginnen met bewerken.</p>
 							</div>
 						</div>
 					</div>
@@ -117,9 +112,80 @@
 	</style>
 	
 	<script>
-		let currentDirectory = null;
-		let currentFile = null;
+		const ROUNDS = {{ rounds | tojson }};
+		const TEMPLATE_SET = 'default';
+		let currentDirectory = null;   // name of the selected question set
+		let currentFile = null;        // name of the selected round
 		let questionsData = null;
+		let currentVersion = null;     // version of the round as loaded, to detect conflicting saves
+		let savedSnapshot = null;
+
+		function roundUrl(set, round) {
+			return `/api/sets/${encodeURIComponent(set)}/rounds/${encodeURIComponent(round)}`;
+		}
+
+		// fetch() that turns HTTP and network errors into a readable message
+		async function api(url, options = {}) {
+			let response;
+			try {
+				response = await fetch(url, options);
+			} catch (e) {
+				throw new Error('Geen verbinding met de server');
+			}
+			let data = {};
+			try { data = await response.json(); } catch (e) { /* not JSON */ }
+			if (!response.ok || data.success === false) {
+				const error = new Error(data.error || `Serverfout (${response.status})`);
+				error.status = response.status;
+				throw error;
+			}
+			return data;
+		}
+
+		function hasUnsavedChanges() {
+			return questionsData !== null && JSON.stringify(questionsData) !== savedSnapshot;
+		}
+
+		function refreshUnsavedBadge() {
+			document.getElementById('unsavedBadge').style.display = hasUnsavedChanges() ? 'inline' : 'none';
+		}
+
+		function confirmDiscard() {
+			return !hasUnsavedChanges() || confirm('Je hebt niet-opgeslagen wijzigingen. Wil je die weggooien?');
+		}
+
+		window.addEventListener('beforeunload', (event) => {
+			if (hasUnsavedChanges()) {
+				event.preventDefault();
+				event.returnValue = '';
+			}
+		});
+
+		document.addEventListener('DOMContentLoaded', () => {
+			document.getElementById('questionsEditor').addEventListener('change', refreshUnsavedBadge);
+			loadQuestionSets();
+		});
+
+		async function loadQuestionSets() {
+			const list = document.getElementById('questionSetsList');
+			try {
+				const data = await api('/api/sets');
+				list.innerHTML = '';
+				data.sets.forEach(set => {
+					const button = document.createElement('button');
+					button.className = 'list-group-item list-group-item-action';
+					button.textContent = `📁 ${set.name}` + (set.name === TEMPLATE_SET ? ' (template)' : '');
+					button.onclick = () => selectQuestionSet(set.name);
+					list.appendChild(button);
+				});
+			} catch (error) {
+				list.innerHTML = '';
+				const div = document.createElement('div');
+				div.className = 'alert alert-danger';
+				div.textContent = 'Kon de vragensets niet laden: ' + error.message;
+				list.appendChild(div);
+			}
+		}
 		
 		function showCreateDialog() {
 			document.getElementById('newSetName').value = '';
@@ -141,77 +207,51 @@
 				return;
 			}
 			
-			fetch('/create_question_set', {
+			api('/api/sets', {
 				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-				},
+				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ name: name })
 			})
-			.then(response => response.json())
 			.then(data => {
-				if (data.success) {
-					hideCreateDialog();
-					alert(`✅ Vragenset "${data.name}" succesvol aangemaakt!`);
-					// Reload page to show new set
-					window.location.reload();
-				} else {
-					errorDiv.textContent = data.error;
-					errorDiv.style.display = 'block';
-				}
+				hideCreateDialog();
+				alert(`✅ Vragenset "${data.name}" succesvol aangemaakt!`);
+				loadQuestionSets();
+				selectQuestionSet(data.name);
 			})
 			.catch(error => {
-				errorDiv.textContent = 'Fout bij aanmaken: ' + error;
+				errorDiv.textContent = error.message;
 				errorDiv.style.display = 'block';
 			});
 		}
 		
 		function selectQuestionSet(directory) {
+			if (!confirmDiscard()) return;
 			currentDirectory = directory;
+			currentFile = null;
+			questionsData = null;
 			document.getElementById('selectedSetName').textContent = directory;
+			document.getElementById('editorCard').style.display = 'none';
+			document.getElementById('welcomeCard').style.display = 'block';
 			
-			// Show/hide delete button (hide for default and template)
-			const deleteBtn = document.getElementById('deleteSetBtn');
-			if (directory === 'default' || directory === 'template') {
-				deleteBtn.style.display = 'none';
-			} else {
-				deleteBtn.style.display = 'block';
-			}
+			// The template can't be deleted
+			document.getElementById('deleteSetBtn').style.display = directory === TEMPLATE_SET ? 'none' : 'block';
 			
-			// Fetch files in this directory
-			fetch(`/get_question_files/${directory}`)
-				.then(response => response.json())
-				.then(data => {
-					if (data.success) {
-						displayFiles(data.files);
-						document.getElementById('filesCard').style.display = 'block';
-					}
-				})
-				.catch(error => console.error('Error:', error));
+			displayFiles(ROUNDS);
+			document.getElementById('filesCard').style.display = 'block';
 		}
 		
 		function deleteQuestionSet() {
 			if (!currentDirectory) return;
 			
 			if (confirm(`Weet je zeker dat je de vragenset "${currentDirectory}" wilt verwijderen? Dit kan niet ongedaan worden gemaakt!`)) {
-				fetch(`/delete_question_set/${currentDirectory}`, {
-					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json',
-					}
-				})
-				.then(response => response.json())
-				.then(data => {
-					if (data.success) {
-						alert(`✅ Vragenset "${currentDirectory}" succesvol verwijderd!`);
-						// Reload page to refresh list
-						window.location.reload();
-					} else {
-						alert(`❌ Fout: ${data.error}`);
-					}
+				api(`/api/sets/${encodeURIComponent(currentDirectory)}`, { method: 'DELETE' })
+				.then(() => {
+					alert(`✅ Vragenset "${currentDirectory}" succesvol verwijderd!`);
+					questionsData = null;
+					window.location.reload();
 				})
 				.catch(error => {
-					alert(`❌ Fout bij verwijderen: ${error}`);
+					alert(`❌ Fout bij verwijderen: ${error.message}`);
 				});
 			}
 		}
@@ -224,28 +264,29 @@
 				const button = document.createElement('button');
 				button.className = 'list-group-item list-group-item-action';
 				button.textContent = `📄 ${file}`;
+				if (file === currentFile) button.classList.add('active');
 				button.onclick = () => loadQuestions(file);
 				filesList.appendChild(button);
 			});
 		}
 		
 		function loadQuestions(filename) {
-			currentFile = filename;
-			document.getElementById('currentFileName').textContent = filename;
+			if (!confirmDiscard()) return;
 			
-			// Add cache-busting timestamp to always load latest version from server
-			const cacheBuster = `?t=${new Date().getTime()}`;
-			fetch(`/get_questions/${currentDirectory}/${filename}${cacheBuster}`)
-				.then(response => response.json())
+			api(roundUrl(currentDirectory, filename))
 				.then(data => {
-					questionsData = data;
-					displayQuestions(data);
+					currentFile = filename;
+					currentVersion = data.version;
+					questionsData = data.questions;
+					savedSnapshot = JSON.stringify(questionsData);
+					document.getElementById('currentFileName').textContent = filename;
+					displayFiles(ROUNDS);
+					displayQuestions(questionsData);
 					document.getElementById('welcomeCard').style.display = 'none';
 					document.getElementById('editorCard').style.display = 'block';
 				})
 				.catch(error => {
-					console.error('Error:', error);
-					alert('Fout bij laden van vragen');
+					alert('❌ Fout bij laden van vragen: ' + error.message);
 				});
 		}
 		
@@ -319,7 +360,7 @@
 											<label class="form-label"><strong>Afbeelding ${i + 1}:</strong></label>
 											${image ? `
 												<div class="mb-2">
-													<img src="${image.startsWith('http') ? escapeHtml(image) : '/resources/' + currentDirectory + '/' + escapeHtml(image)}" 
+													<img src="${escapeHtml(image)}" 
 														 class="img-thumbnail" 
 														 style="max-width: 200px; max-height: 150px; object-fit: cover;"
 														 onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22150%22%3E%3Crect fill=%22%23ddd%22 width=%22200%22 height=%22150%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 dy=%22.3em%22 fill=%22%23999%22%3EAfbeelding niet gevonden%3C/text%3E%3C/svg%3E'">
@@ -329,21 +370,20 @@
 											<div class="mb-2">
 												<label class="form-label small">🔗 Afbeelding URL (aanbevolen):</label>
 												<input type="text" class="form-control form-control-sm" 
-													   value="${image && image.startsWith('http') ? escapeHtml(image) : ''}"
+													   value="${escapeHtml(image)}"
 													   placeholder="https://example.com/image.jpg"
 													   onchange="updateGalerijImage(${index}, ${i}, this.value)">
-												<small class="text-muted">💡 Gebruik een externe URL (Imgur, Cloudinary, etc.) - geen opslaglimiet</small>
+												<small class="text-muted">💡 Plak een link naar een afbeelding, of upload er een</small>
 											</div>
 											
 											<div class="mb-2">
-												<label class="form-label small">📁 Of upload (beperkte opslag):</label>
+												<label class="form-label small">📁 Of upload:</label>
 												<div class="input-group input-group-sm">
 													<input type="file" class="form-control" accept="image/*" 
 														   onchange="uploadGalerijImage(${index}, ${i}, this)">
 													<button class="btn btn-outline-secondary" type="button" 
 															onclick="this.previousElementSibling.click()">Upload</button>
 												</div>
-												${image && !image.startsWith('http') ? `<small class="text-muted">Huidige: ${escapeHtml(image)}</small>` : ''}
 											</div>
 										</div>
 										<div class="col-md-5">
@@ -418,7 +458,7 @@
 						html += `
 							<div class="mb-3">
 								<label class="form-label"><strong>🖼️ Thumbnail Afbeelding:</strong></label>
-								${q.image && (q.image.startsWith('http') || q.image.includes('youtube')) ? `
+								${q.image ? `
 									<div class="mb-2">
 										<img src="${escapeHtml(q.image)}" 
 											 class="img-thumbnail" 
@@ -468,6 +508,7 @@
 				questionDiv.innerHTML = html;
 				editor.appendChild(questionDiv);
 			});
+			refreshUnsavedBadge();
 		}
 		
 		function escapeHtml(text) {
@@ -516,21 +557,16 @@
 			inputElement.nextElementSibling.textContent = '⏳ Uploading...';
 			inputElement.disabled = true;
 			
-			fetch(`/upload_image/${currentDirectory}`, {
+			api(`/api/sets/${encodeURIComponent(currentDirectory)}/media`, {
 				method: 'POST',
 				body: formData
 			})
-			.then(response => response.json())
 			.then(data => {
-				if (data.success) {
-					questionsData[questionIndex].image = data.filename;
-					displayQuestions(questionsData);
-				} else {
-					alert('❌ Upload mislukt: ' + data.error);
-				}
+				questionsData[questionIndex].image = data.url;
+				displayQuestions(questionsData);
 			})
 			.catch(error => {
-				alert('❌ Upload mislukt: ' + error);
+				alert('❌ Upload mislukt: ' + error.message);
 			})
 			.finally(() => {
 				inputElement.nextElementSibling.textContent = originalText;
@@ -603,28 +639,19 @@
 			const formData = new FormData();
 			formData.append('image', file);
 			
-			fetch(`/upload_image/${currentDirectory}`, {
+			api(`/api/sets/${encodeURIComponent(currentDirectory)}/media`, {
 				method: 'POST',
 				body: formData
 			})
-			.then(response => response.json())
 			.then(data => {
-				if (data.success) {
-					// Update the image in the data
-					if (!questionsData[questionIndex].images) {
-						questionsData[questionIndex].images = [];
-					}
-					questionsData[questionIndex].images[itemIndex] = data.filename;
-					
-					// Refresh display
-					displayQuestions(questionsData);
-				} else {
-					alert('❌ Upload mislukt: ' + data.error);
-					card.innerHTML = originalContent;
+				if (!questionsData[questionIndex].images) {
+					questionsData[questionIndex].images = [];
 				}
+				questionsData[questionIndex].images[itemIndex] = data.url;
+				displayQuestions(questionsData);
 			})
 			.catch(error => {
-				alert('❌ Upload mislukt: ' + error);
+				alert('❌ Upload mislukt: ' + error.message);
 				card.innerHTML = originalContent;
 			});
 		}
@@ -665,71 +692,26 @@
 			displayQuestions(questionsData);
 		}
 		
-		function addQuestion() {
-			// Determine format based on existing questions
-			if (questionsData.length > 0) {
-				const template = questionsData[0];
-				let newQuestion = {};
-				
-				// Format 1: Puzzel (keywords + answer)
-				if (template.hasOwnProperty('keywords') && template.hasOwnProperty('answer')) {
-					newQuestion = {
-						keywords: ['Keyword 1', 'Keyword 2', 'Keyword 3', 'Keyword 4'],
-						answer: 'Nieuw antwoord'
-					};
-				}
-				// Format 2: Galerij (images[] + answers[])
-				else if (template.hasOwnProperty('images') && template.hasOwnProperty('answers')) {
-					newQuestion = {
-						images: ['image1.png', 'image2.png', 'image3.png', 'image4.png', 'image5.png', 
-								 'image6.png', 'image7.png', 'image8.png', 'image9.png', 'image10.png'],
-						answers: ['Antwoord 1', 'Antwoord 2', 'Antwoord 3', 'Antwoord 4', 'Antwoord 5',
-								  'Antwoord 6', 'Antwoord 7', 'Antwoord 8', 'Antwoord 9', 'Antwoord 10']
-					};
-				}
-				// Format 3: Collectief geheugen (answers[] + image + video, NO question)
-				else if (!template.hasOwnProperty('question') && template.hasOwnProperty('answers') && 
-						 template.hasOwnProperty('image') && template.hasOwnProperty('video')) {
-					newQuestion = {
-						image: 'nieuwe-afbeelding.jpg',
-						answers: ['Antwoord 1', 'Antwoord 2', 'Antwoord 3', 'Antwoord 4', 'Antwoord 5'],
-						video: 'nieuwe-video.mp4'
-					};
-				}
-				// Format 4: Open deur (question + answers[] + image + video)
-				else if (template.hasOwnProperty('question') && template.hasOwnProperty('answers') && 
-						 template.hasOwnProperty('image') && template.hasOwnProperty('video')) {
-					newQuestion = {
-						image: 'nieuwe-afbeelding.png',
-						question: 'Nieuwe vraag',
-						answers: ['Antwoord 1', 'Antwoord 2', 'Antwoord 3', 'Antwoord 4'],
-						video: 'nieuwe-video.mp4'
-					};
-				}
-				// Format 5: Finale (question + answers[])
-				else if (template.hasOwnProperty('question') && template.hasOwnProperty('answers')) {
-					newQuestion = {
-						question: 'Nieuwe vraag',
-						answers: ['Antwoord 1', 'Antwoord 2', 'Antwoord 3', 'Antwoord 4', 'Antwoord 5']
-					};
-				}
-				// Format 6: Simple (question + answer) - 3-6-9
-				else {
-					newQuestion = {
-						question: 'Nieuwe vraag',
-						answer: 'Nieuw antwoord'
-					};
-				}
-				
-				questionsData.push(newQuestion);
-			} else {
-				// Default to simple format
-				questionsData.push({
-					question: 'Nieuwe vraag',
-					answer: 'Nieuw antwoord'
-				});
+		// A new, empty question in the format of the current round
+		function newQuestionFor(round) {
+			switch (round) {
+				case 'Puzzel':
+					return { keywords: ['', '', '', ''], answer: '' };
+				case 'Galerij':
+					return { images: Array(10).fill(''), answers: Array(10).fill('') };
+				case 'Collectief geheugen':
+					return { image: '', video: '', answers: ['', '', '', '', ''] };
+				case 'Open deur':
+					return { image: '', video: '', question: '', answers: ['', '', '', ''] };
+				case 'Finale':
+					return { question: '', answers: ['', '', '', '', ''] };
+				default:  // 3-6-9
+					return { question: '', answer: '' };
 			}
-			
+		}
+		
+		function addQuestion() {
+			questionsData.push(newQuestionFor(currentFile));
 			displayQuestions(questionsData);
 		}
 		
@@ -740,33 +722,39 @@
 			}
 		}
 		
-		function saveQuestions() {
+		async function saveQuestions(force = false) {
 			if (!currentDirectory || !currentFile) {
-				alert('Geen bestand geselecteerd');
+				alert('Geen ronde geselecteerd');
 				return;
 			}
 			
-			fetch(`/save_questions/${currentDirectory}/${currentFile}`, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-				},
-				body: JSON.stringify({
-					questions: questionsData
-				})
-			})
-			.then(response => response.json())
-			.then(data => {
-				if (data.success) {
-					alert('✅ Vragen succesvol opgeslagen in database!');
+			const saveBtn = document.getElementById('saveBtn');
+			saveBtn.disabled = true;
+			saveBtn.textContent = '⏳ Opslaan...';
+			try {
+				const data = await api(roundUrl(currentDirectory, currentFile), {
+					method: 'PUT',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ questions: questionsData, version: currentVersion, force: force })
+				});
+				currentVersion = data.version;
+				savedSnapshot = JSON.stringify(questionsData);
+				refreshUnsavedBadge();
+				alert('✅ Vragen opgeslagen!');
+			} catch (error) {
+				if (error.status === 409) {
+					if (confirm('⚠️ Iemand anders heeft deze ronde intussen aangepast.\n\nOK = jouw versie toch opslaan (hun wijzigingen gaan verloren)\nAnnuleren = niets opslaan, zodat je hun versie kan bekijken')) {
+						saveBtn.disabled = false;
+						saveBtn.textContent = '💾 Opslaan';
+						return saveQuestions(true);
+					}
 				} else {
-					alert('❌ Fout bij opslaan: ' + data.error);
+					alert('❌ Opslaan mislukt, je wijzigingen staan nog in de editor: ' + error.message);
 				}
-			})
-			.catch(error => {
-				console.error('Error:', error);
-				alert('❌ Fout bij opslaan');
-			});
+			} finally {
+				saveBtn.disabled = false;
+				saveBtn.textContent = '💾 Opslaan';
+			}
 		}
 		
 	</script>

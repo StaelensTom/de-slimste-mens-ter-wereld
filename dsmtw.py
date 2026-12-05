@@ -19,8 +19,8 @@ from app import create_app, socketio
 parser = argparse.ArgumentParser(description='Play De Slimste Mens Ter Wereld')
 parser.add_argument('function', type=str, nargs='?', default='listen',
 					help='listen')
-parser.add_argument('questions_directory', type=str, nargs='?', default=None,
-					help='tafelquiz (optional, can be selected on landing page)')
+parser.add_argument('question_set', type=str, nargs='?', default=None,
+					help='name of the question set (optional, can be selected on landing page)')
 parser.add_argument('player_names', type=str, nargs='?', default=None,
 					help='list of the player names, separated by commas (optional, can be entered on landing page)')
 
@@ -35,7 +35,7 @@ if args.function == "listen":
 	is_production = os.environ.get('RENDER', False)
 	debug_mode = not is_production
 
-	app = create_app(args.questions_directory, player_names, debug=debug_mode)
+	app = create_app(args.question_set, player_names, debug=debug_mode)
 	app.jinja_env.auto_reload = True
 	app.config['TEMPLATES_AUTO_RELOAD'] = True
 

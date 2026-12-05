@@ -1,310 +1,140 @@
-import os
-import random
-import glob
-import json
+from flask import current_app, jsonify, render_template, request
 
-from flask import session, redirect, url_for, render_template, request, send_file, send_from_directory, jsonify, abort
+from erik.dsmtw import DeSlimsteMens
+from app.question_store import ROUNDS, StoreError, InvalidInput, store
+
 from . import main
 
-from flask import current_app
-from erik.dsmtw import DeSlimsteMens
-from app.db_service import db_service
-from app.main.routes_db import (
-    get_all_question_sets_db,
-    get_question_files_db,
-    get_questions_db,
-    save_questions_db,
-    create_question_set_db,
-    delete_question_set_db,
-    upload_image_db
-)
 
-@main.route('/')
-def landing():
-	# Get available question directories (exclude template) with max players
-	question_dirs = []
-	for item in os.listdir('.'):
-		if os.path.isdir(item) and not item.startswith('.') and not item.startswith('_') and item != 'template':
-			# Check if directory contains JSON files
-			if glob.glob(os.path.join(item, '*.json')):
-				# Calculate max players for this directory
-				max_players = calculate_max_players(item)
-				question_dirs.append({'name': item, 'max_players': max_players})
-	
-	return render_template('landing.html', 
-						   global_questions_directory=current_app.config["questions_directory"],
-						   question_dirs=question_dirs,
-						   game_initialized=current_app.config.get('game') is not None)
-
-def calculate_max_players(directory):
-	"""Helper function to calculate max players for a directory"""
-	try:
-		limiting_files = ['Collectief geheugen.json', 'Galerij.json', 'Open deur.json', 'Puzzel.json']
-		min_questions = float('inf')
-		
-		for filename in limiting_files:
-			filepath = os.path.join(directory, filename)
-			if os.path.isfile(filepath):
-				with open(filepath, 'r', encoding='utf-8') as f:
-					questions = json.load(f)
-					question_count = len(questions)
-					min_questions = min(min_questions, question_count)
-		
-		if min_questions == float('inf'):
-			return 10
-		else:
-			return min_questions
-	except:
-		return 10
-
-@main.route('/host')
-def host(callback=None):
-	return render_template('game.html', host=True)
-
-@main.route('/player')
-def player(callback=None):
-	return render_template('game.html', host=False)
-
-MEDIA_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.webm', '.mp3', '.wav', '.ogg'}
-
-def _question_dir_path(directory):
-	"""Return the absolute path of a question folder, or None if it is not one.
-
-	Only plain folder names in the app's working directory that contain
-	question JSON files are allowed, so this can't be used to read other files.
-	"""
-	if not directory or directory.startswith(('.', '_')) or '/' in directory or '\\' in directory:
-		return None
-	path = os.path.abspath(directory)
-	if os.path.dirname(path) != os.path.abspath('.') or not os.path.isdir(path):
-		return None
-	if not glob.glob(os.path.join(path, '*.json')):
-		return None
-	return path
-
-def _send_media(directory, filename):
-	path = _question_dir_path(directory)
-	if path is None or os.path.splitext(filename)[1].lower() not in MEDIA_EXTENSIONS:
-		abort(404)
-	# send_from_directory refuses paths that escape the folder
-	return send_from_directory(path, filename)
-
-@main.route('/resources/<string:filename>')
-def display_label_image(filename):
-	directory = os.path.basename(os.path.normpath(current_app.config["questions_directory"] or ''))
-	return _send_media(directory, filename)
-
-@main.route('/resources/<string:directory>/<string:filename>')
-def display_directory_image(directory, filename):
-	"""Serve images from a specific question directory"""
-	return _send_media(directory, filename)
-
-@main.route('/initialize_game', methods=['POST'])
-def initialize_game():
-	"""Initialize the game with selected question directory and players"""
-	data = request.get_json()
-	questions_directory = data.get('questions_directory')
-	player_names = data.get('player_names', [])
-	
-	if not questions_directory or not player_names:
-		return jsonify({'success': False, 'error': 'Missing required parameters'}), 400
-	
-	# Validate question directory exists
-	if not os.path.isdir(questions_directory):
-		return jsonify({'success': False, 'error': 'Invalid question directory'}), 400
-	
-	# Initialize the game
-	try:
-		current_app.config['questions_directory'] = questions_directory
-		current_app.config['game'] = DeSlimsteMens(player_names, questions_directory)
-		return jsonify({'success': True})
-	except Exception as e:
-		return jsonify({'success': False, 'error': str(e)}), 500
-
-@main.route('/reset_configuration', methods=['POST'])
-def reset_configuration():
-	"""Reset the game configuration to allow reconfiguring players and questions"""
-	current_app.config['game'] = None
-	current_app.config['questions_directory'] = None
-	return jsonify({'success': True})
-
-@main.route('/get_max_players/<string:directory>')
-def get_max_players(directory):
-	"""Calculate maximum number of players based on question counts"""
-	if not os.path.isdir(directory):
-		return jsonify({'success': False, 'error': 'Directory not found'}), 404
-	
-	try:
-		# Files that limit player count (need at least 1 question per player)
-		limiting_files = ['Collectief geheugen.json', 'Galerij.json', 'Open deur.json', 'Puzzel.json']
-		
-		min_questions = float('inf')
-		
-		for filename in limiting_files:
-			filepath = os.path.join(directory, filename)
-			if os.path.isfile(filepath):
-				with open(filepath, 'r', encoding='utf-8') as f:
-					questions = json.load(f)
-					question_count = len(questions)
-					min_questions = min(min_questions, question_count)
-		
-		# If no limiting files found, default to unlimited (or reasonable max like 10)
-		if min_questions == float('inf'):
-			max_players = 10
-		else:
-			max_players = min_questions
-		
-		return jsonify({'success': True, 'max_players': max_players})
-	except Exception as e:
-		return jsonify({'success': False, 'error': str(e)}), 500
-
-@main.route('/manage_questions')
-def manage_questions():
-	"""Show question management interface"""
-	# Get question sets from database
-	try:
-		question_sets = get_all_question_sets_db()
-		question_dirs = [qs['name'] for qs in question_sets if not qs.get('is_template')]
-	except Exception as e:
-		print(f"Database error, falling back to file system: {e}")
-		# Fallback to file system
-		question_dirs = []
-		for item in os.listdir('.'):
-			if os.path.isdir(item) and not item.startswith('.') and not item.startswith('_') and item != 'template':
-				if glob.glob(os.path.join(item, '*.json')):
-					question_dirs.append(item)
-	
-	return render_template('manage_questions.html', question_dirs=question_dirs)
-
-@main.route('/get_question_files/<string:directory>')
-def get_question_files(directory):
-	"""Get list of JSON files in a question directory"""
-	# Try database first
-	try:
-		result = get_question_files_db(directory)
-		if result['success']:
-			response = jsonify(result)
-			response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-			response.headers['Pragma'] = 'no-cache'
-			response.headers['Expires'] = '0'
-			return response
-	except Exception as e:
-		print(f"Database error: {e}")
-	
-	# Fallback to file system
-	if not os.path.isdir(directory):
-		return jsonify({'success': False, 'error': 'Directory not found'}), 404
-	
-	files = glob.glob(os.path.join(directory, '*.json'))
-	file_names = [os.path.basename(f) for f in files]
-	
-	response = jsonify({'success': True, 'files': file_names})
-	response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-	response.headers['Pragma'] = 'no-cache'
-	response.headers['Expires'] = '0'
+def _no_cache(response):
+	response.headers["Cache-Control"] = "no-store"
 	return response
 
-@main.route('/get_questions/<string:directory>/<string:filename>')
-def get_questions(directory, filename):
-	"""Get questions from a specific JSON file"""
-	# Try database first
-	try:
-		questions = get_questions_db(directory, filename)
-		if questions is not None:
-			response = jsonify(questions)
-			response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-			response.headers['Pragma'] = 'no-cache'
-			response.headers['Expires'] = '0'
-			return response
-	except Exception as e:
-		print(f"Database error: {e}")
-	
-	# Fallback to file system
-	filepath = os.path.join(directory, filename)
-	
-	if not os.path.isfile(filepath):
-		return jsonify({'success': False, 'error': 'File not found'}), 404
-	
-	try:
-		with open(filepath, 'r', encoding='utf-8') as f:
-			questions = json.load(f)
-		
-		response = jsonify(questions)
-		response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-		response.headers['Pragma'] = 'no-cache'
-		response.headers['Expires'] = '0'
-		return response
-	except Exception as e:
-		return jsonify({'success': False, 'error': str(e)}), 500
 
-@main.route('/save_questions/<string:directory>/<string:filename>', methods=['POST'])
-def save_questions(directory, filename):
-	"""Save questions to database"""
-	try:
-		data = request.get_json()
-		questions_data = data.get('questions')
-		
-		# Save to database
-		result = save_questions_db(directory, filename, questions_data)
-		if result['success']:
-			return jsonify(result)
-		else:
-			return jsonify(result), 500
-	except Exception as e:
-		print(f"Database error: {e}")
-		return jsonify({'success': False, 'error': str(e)}), 500
+@main.app_errorhandler(StoreError)
+def handle_store_error(error):
+	"""Answer every storage problem with a clear message instead of a crash or stale data."""
+	print(f"Store error ({error.status}): {error}")
+	if request.path.startswith("/api/") or request.is_json:
+		return jsonify({"success": False, "error": str(error)}), error.status
+	return render_template("error.html", message=str(error)), error.status
 
-@main.route('/create_question_set', methods=['POST'])
-def create_question_set():
-	"""Create a new question set in database"""
-	data = request.get_json()
-	new_name = data.get('name', '').strip()
-	
-	# Create in database
-	result = create_question_set_db(new_name)
-	if result['success']:
-		return jsonify(result)
-	else:
-		return jsonify(result), 400
 
-@main.route('/delete_question_set/<string:directory>', methods=['POST'])
-def delete_question_set(directory):
-	"""Delete a question set from database"""
-	result = delete_question_set_db(directory)
-	if result['success']:
-		return jsonify(result)
-	else:
-		return jsonify(result), 403 if 'protected' in result.get('error', '').lower() else 404
+#
+# Pages
+#
 
-@main.route('/upload_image/<string:directory>', methods=['POST'])
-def upload_image(directory):
-	"""Upload an image file to a question directory"""
-	directory_path = _question_dir_path(directory)
-	if directory_path is None:
-		return jsonify({'success': False, 'error': 'Directory not found'}), 404
-	
-	if 'image' not in request.files:
-		return jsonify({'success': False, 'error': 'No image file provided'}), 400
-	
-	file = request.files['image']
-	if file.filename == '':
-		return jsonify({'success': False, 'error': 'No file selected'}), 400
-	
-	# Validate file extension
-	allowed_extensions = {'.png', '.jpg', '.jpeg', '.gif', '.webp'}
-	file_ext = os.path.splitext(file.filename)[1].lower()
-	if file_ext not in allowed_extensions:
-		return jsonify({'success': False, 'error': 'Invalid file type. Use PNG, JPG, or GIF'}), 400
-	
-	try:
-		# Generate unique filename
-		import uuid
-		unique_filename = f"{uuid.uuid4().hex[:8]}{file_ext}"
-		filepath = os.path.join(directory_path, unique_filename)
-		
-		# Save file
-		file.save(filepath)
-		
-		return jsonify({'success': True, 'filename': unique_filename})
-	except Exception as e:
-		return jsonify({'success': False, 'error': str(e)}), 500
+@main.route("/")
+def landing():
+	game = current_app.config.get("game")
+	question_sets, store_error = [], None
+	if game is None:
+		try:
+			question_sets = store.list_sets()
+		except StoreError as e:
+			store_error = str(e)
+
+	return render_template("landing.html",
+						   question_set=current_app.config.get("question_set"),
+						   question_sets=question_sets,
+						   store_error=store_error,
+						   warnings=game.warnings if game else [],
+						   game_initialized=game is not None)
+
+
+@main.route("/host")
+def host():
+	return render_template("game.html", host=True)
+
+
+@main.route("/player")
+def player():
+	return render_template("game.html", host=False)
+
+
+@main.route("/manage_questions")
+def manage_questions():
+	return render_template("manage_questions.html", rounds=ROUNDS)
+
+
+#
+# Game setup
+#
+
+def start_game(question_set, player_names):
+	"""Load the set from the store and make it the current game."""
+	questions = store.get_set(question_set)
+	game = DeSlimsteMens(player_names, questions)
+	current_app.config["question_set"] = question_set
+	current_app.config["game"] = game
+	return game
+
+
+@main.route("/initialize_game", methods=["POST"])
+def initialize_game():
+	data = request.get_json(silent=True) or {}
+	question_set = data.get("question_set")
+	player_names = [n.strip() for n in data.get("player_names", []) if isinstance(n, str) and n.strip()]
+
+	if not question_set or len(player_names) < 2:
+		raise InvalidInput("Kies een vragenset en minstens 2 spelers")
+
+	game = start_game(question_set, player_names)
+	return jsonify({"success": True, "warnings": game.warnings})
+
+
+@main.route("/reset_configuration", methods=["POST"])
+def reset_configuration():
+	current_app.config["game"] = None
+	current_app.config["question_set"] = None
+	return jsonify({"success": True})
+
+
+#
+# Question editor API
+#
+
+@main.route("/api/sets")
+def api_list_sets():
+	return _no_cache(jsonify({"success": True, "sets": store.list_sets()}))
+
+
+@main.route("/api/sets", methods=["POST"])
+def api_create_set():
+	data = request.get_json(silent=True) or {}
+	name = store.create_set(data.get("name"))
+	return jsonify({"success": True, "name": name}), 201
+
+
+@main.route("/api/sets/<string:name>", methods=["DELETE"])
+def api_delete_set(name):
+	store.delete_set(name)
+	return jsonify({"success": True})
+
+
+@main.route("/api/sets/<string:name>/rounds/<string:round_type>")
+def api_get_round(name, round_type):
+	questions, version = store.get_round(name, round_type)
+	return _no_cache(jsonify({"success": True, "questions": questions, "version": version}))
+
+
+@main.route("/api/sets/<string:name>/rounds/<string:round_type>", methods=["PUT"])
+def api_save_round(name, round_type):
+	data = request.get_json(silent=True) or {}
+	if "questions" not in data:
+		raise InvalidInput("Geen vragen meegestuurd")
+	version = store.save_round(
+		name, round_type, data["questions"],
+		expected_version=data.get("version"),
+		# Saving with force=true overwrites someone else's changes on purpose
+		check_version=not data.get("force", False))
+	return jsonify({"success": True, "version": version})
+
+
+@main.route("/api/sets/<string:name>/media", methods=["POST"])
+def api_upload_media(name):
+	file = request.files.get("image")
+	if file is None or not file.filename:
+		raise InvalidInput("Geen bestand gekozen")
+	url = store.upload_image(name, file.filename, file.read(), file.mimetype)
+	return jsonify({"success": True, "url": url}), 201
