@@ -19,12 +19,17 @@ Keep a **single worker** (`-w 1`): the running game lives in memory. `python dsm
 |---|---|
 | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
 | `SUPABASE_SERVICE_KEY` | the project's **secret** key (`sb_secret_...`) from Supabase → Project Settings → API Keys |
-| `SECRET_KEY` | any long random string (generated automatically when deployed from `render.yaml`) |
+| `SECRET_KEY` | any long random string (generated automatically when deployed from `render.yaml`). Without it, editors are logged out at every restart |
+| `EDITOR_PASSWORD` | password for the question editor. Without it the editor is open to anyone |
 | `PYTHON_VERSION` | `3.12.8` |
 
 Never commit these values; the repository is public.
 
 The free tier sleeps after 15 minutes without visitors; the first visit after that takes up to a minute.
+
+## Backups
+
+In the question editor, **⬇️ Backup van alle sets** downloads every set as one JSON file, and **⬇️ Backup** next to a set downloads that set. **⬆️ Backup terugzetten** restores a single-set backup as a new set.
 
 ## Supabase
 
