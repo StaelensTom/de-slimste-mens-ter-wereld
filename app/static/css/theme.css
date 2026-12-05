@@ -57,6 +57,12 @@
 	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF;
 }
 
+@font-face {
+	font-family: "dsmtw";
+	font-display: swap;
+	src: url("../fonts/dsmtw.ttf");
+}
+
 /* Design tokens */
 :root,
 [data-bs-theme="dark"] {
@@ -73,8 +79,8 @@
 	--text-muted: #f8dcd2;    /* 13:1 on --surface, 4.8:1 on the brightest red */
 	--text-faint: #eebcae;    /* 9:1 on --surface */
 
-	--gold: #ffc94d;          /* accent; 10:1 on --surface */
-	--gold-strong: #ffb300;
+	--gold: #ffa930;          /* the game's orange; 8:1 on --surface */
+	--gold-strong: #ff9500;
 	--on-gold: #1d1400;       /* text on gold: 11:1 */
 	--teal: #5eead4;
 	--green: #22c55e;
@@ -87,8 +93,8 @@
 	--radius-sm: 0.55rem;
 	--shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 
-	--font-display: "Fredoka", "Trebuchet MS", system-ui, sans-serif;
-	--font-board: "Oswald", "Arial Narrow", "Roboto Condensed", sans-serif;
+	--font-display: "dsmtw", "Fredoka", "Trebuchet MS", system-ui, sans-serif;
+	--font-board: "dsmtw", "Oswald", "Arial Narrow", sans-serif;
 	--font-ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
 	/* Bootstrap, re-pointed at the theme */
@@ -104,12 +110,12 @@
 	--bs-border-color-translucent: var(--line);
 	--bs-heading-color: #ffffff;
 	--bs-link-color: var(--gold);
-	--bs-link-color-rgb: 255, 201, 77;
-	--bs-link-hover-color: #ffe08f;
+	--bs-link-color-rgb: 255, 169, 48;
+	--bs-link-hover-color: #ffc887;
 	--bs-link-hover-color-rgb: 255, 224, 143;
 	--bs-primary: var(--gold);
-	--bs-primary-rgb: 255, 201, 77;
-	--bs-focus-ring-color: rgba(255, 201, 77, 0.45);
+	--bs-primary-rgb: 255, 169, 48;
+	--bs-focus-ring-color: rgba(255, 169, 48, 0.45);
 	--bs-card-bg: var(--surface);
 	--bs-danger-text-emphasis: #fecaca;
 	--bs-danger-bg-subtle: #4c1018;
@@ -137,10 +143,9 @@ body {
 	font-family: var(--font-ui);
 	color: var(--text);
 	background-color: var(--night-1);
-	background-image:
-		radial-gradient(1100px 650px at 50% -10%, rgba(230, 70, 25, 0.55), transparent 65%),
-		radial-gradient(900px 500px at 50% 115%, rgba(20, 0, 0, 0.45), transparent 60%),
-		linear-gradient(180deg, var(--night-2) 0%, #8c1a08 55%, #5c0b04 100%);
+	background-image: url("../img/bg_img_large_4x.jpg");
+	background-size: cover;
+	background-position: center;
 	background-attachment: fixed;
 }
 
@@ -159,7 +164,7 @@ a {
 	text-underline-offset: 0.18em;
 }
 a:hover {
-	color: #ffe08f;
+	color: #ffc887;
 }
 
 :focus-visible {
@@ -171,7 +176,7 @@ a:hover {
 .btn {
 	--bs-btn-font-weight: 600;
 	--bs-btn-border-radius: var(--radius-sm);
-	--bs-btn-focus-box-shadow: 0 0 0 0.25rem rgba(255, 201, 77, 0.45);
+	--bs-btn-focus-box-shadow: 0 0 0 0.25rem rgba(255, 169, 48, 0.45);
 	min-height: 2.5rem;
 	display: inline-flex;
 	align-items: center;
@@ -189,8 +194,8 @@ a:hover {
 	--bs-btn-bg: var(--gold);
 	--bs-btn-border-color: var(--gold);
 	--bs-btn-hover-color: var(--on-gold);
-	--bs-btn-hover-bg: #ffd673;
-	--bs-btn-hover-border-color: #ffd673;
+	--bs-btn-hover-bg: #ffbb5c;
+	--bs-btn-hover-border-color: #ffbb5c;
 	--bs-btn-active-color: var(--on-gold);
 	--bs-btn-active-bg: var(--gold-strong);
 	--bs-btn-active-border-color: var(--gold-strong);
@@ -252,7 +257,7 @@ a:hover {
 }
 .btn-link {
 	--bs-btn-color: var(--gold);
-	--bs-btn-hover-color: #ffe08f;
+	--bs-btn-hover-color: #ffc887;
 }
 
 /* Forms */
@@ -270,7 +275,7 @@ a:hover {
 	background-color: var(--night-0);
 	color: #fff;
 	border-color: var(--gold);
-	box-shadow: 0 0 0 0.25rem rgba(255, 201, 77, 0.3);
+	box-shadow: 0 0 0 0.25rem rgba(255, 169, 48, 0.3);
 }
 .form-label {
 	font-weight: 600;

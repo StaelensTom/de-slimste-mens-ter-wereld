@@ -66,3 +66,10 @@
 .role-text {
 	color: var(--text-muted);
 }
+
+.landing-logo {
+	display: block;
+	width: clamp(5rem, 14vw, 8.5rem);
+	height: auto;
+	margin: 0 auto 0.5rem;
+}
