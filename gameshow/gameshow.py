@@ -1,5 +1,3 @@
-import jsonpickle
-
 class Gameshow():
 	def __init__(self, name, rounds, no_players, best_position=1):
 		# Basic information
@@ -88,20 +86,6 @@ class Gameshow():
 
 		return gameshow_dict
 
-	def save(self, filename):
-		with open(filename, "w") as writer:
-			writer.write(jsonpickle.encode(self))
-
-		print("Game saved to '{}'".format(filename))
-
-	@staticmethod
-	def load(filename):
-		with open(filename, "r") as reader:
-			game_raw = reader.read()
-
-		print("Game loaded from '{}'".format(filename))
-
-		return jsonpickle.decode(game_raw)
 
 class Player():
 	def __init__(self, name):
