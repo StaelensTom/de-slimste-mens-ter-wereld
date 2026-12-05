@@ -29,15 +29,8 @@ class AuxiliaryMedia {
 
 		let auxiliaryMediaElement = document.getElementById("auxiliaryMedia");
 		if (state.current_question.image != null) {
-			// Check if image is a URL (starts with http/https) or a local file
-			if (state.current_question.image.startsWith('http')) {
-				// External URL - use directly
-				auxiliaryMediaElement.src = state.current_question.image;
-			} else {
-				// Local file - construct path with questions directory
-				const questionsDir = state.questions_directory || 'default';
-				auxiliaryMediaElement.src = `/resources/${questionsDir}/${state.current_question.image}`;
-			}
+			// Media are stored as full URLs (Supabase Storage, external or /static)
+			auxiliaryMediaElement.src = state.current_question.image;
 		} else {
 			auxiliaryMediaElement.src = "";
 		}
@@ -85,7 +78,7 @@ class AuxiliaryMedia {
 			if (!host) {
 				let auxiliaryMediaElementVideo = document.getElementById("auxiliaryMedia_video");
 				auxiliaryMediaElementVideo.classList.remove("d-none");
-				auxiliaryMediaElementVideo.src = `resources/${filename}`;
+				auxiliaryMediaElementVideo.src = filename;
 				auxiliaryMediaElementVideo.play();
 
 				auxiliaryMediaElementVideo.onended = () => { 

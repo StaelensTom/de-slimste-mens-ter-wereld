@@ -17,10 +17,13 @@
 						<label for="questionSet" class="form-label fs-5">Selecteer vragenset:</label>
 						<select class="form-select form-select-lg" id="questionSet" onchange="updateMaxPlayers()">
 							<option value="">-- Kies een vragenset --</option>
-							{% for dir in question_dirs %}
-							<option value="{{ dir.name }}" data-max-players="{{ dir.max_players }}">{{ dir.name }} (max {{ dir.max_players }} spelers)</option>
+							{% for qs in question_sets %}
+							<option value="{{ qs.name }}" data-max-players="{{ qs.max_players }}">{{ qs.name }} (max {{ qs.max_players }} spelers)</option>
 							{% endfor %}
 						</select>
+						{% if store_error %}
+						<div class="alert alert-danger mt-2">De vragensets konden niet geladen worden: {{ store_error }}. Probeer het over een minuutje opnieuw.</div>
+						{% endif %}
 					</div>
 					
 					<div class="mb-3">
@@ -68,7 +71,13 @@
 					<a class="button" href="{{ url_for('main.host') }}">Ik ben de presentator</a>
 					<a class="button" href="{{ url_for('main.player') }}">Ik ben een speler</a>
 				</div>
-				<div class="fs-4 pt-4">De volgende vragenset is geladen: {{ global_questions_directory }}</div>
+				<div class="fs-4 pt-4">De volgende vragenset is geladen: {{ question_set }}</div>
+				{% if warnings %}
+				<div class="alert alert-warning mt-3 mx-auto text-start" style="max-width: 600px;">
+					<strong>Let op, deze vragenset is niet volledig:</strong>
+					<ul class="mb-0">{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+				</div>
+				{% endif %}
 				<div class="mt-4">
 					<button class="btn btn-outline-secondary btn-lg" onclick="resetConfiguration()">
 						⚙️ Wijzig instellingen (spelers/vragenset)
@@ -183,7 +192,7 @@
 					'Content-Type': 'application/json',
 				},
 				body: JSON.stringify({
-					questions_directory: questionSet,
+					question_set: questionSet,
 					player_names: playerNames
 				})
 			})

@@ -34,10 +34,7 @@ def broadcast_state():
 		if thread is not None:
 			thread_event.clear()
 
-	# Add questions_directory to state for proper image path resolution
-	state = game.as_dict()
-	state['questions_directory'] = current_app.config.get('questions_directory', 'default')
-	socketio.emit("state", state)
+	socketio.emit("state", game.as_dict())
 
 def broadcast_video(video_filename):
 	socketio.emit("video", video_filename)
@@ -57,6 +54,8 @@ def io_play_round_intro():
 @socketio.on('start_game', namespace=namespace)
 def io_start_game():
 	game = current_app.config["game"]
+	if game is None:
+		return
 
 	game.start_game()
 	broadcast_state()
@@ -64,6 +63,8 @@ def io_start_game():
 @socketio.on('advance', namespace=namespace)
 def io_advance():
 	game = current_app.config["game"]
+	if game is None:
+		return
 	
 	game.advance()
 	broadcast_state()
@@ -71,6 +72,8 @@ def io_advance():
 @socketio.on('advance_round', namespace=namespace)
 def io_advance_round():
 	game = current_app.config["game"]
+	if game is None:
+		return
 	
 	game.advance_round()
 	broadcast_state()
@@ -78,6 +81,8 @@ def io_advance_round():
 @socketio.on('advance_subround', namespace=namespace)
 def io_advance_subround():
 	game = current_app.config["game"]
+	if game is None:
+		return
 	
 	game.advance_subround()
 	broadcast_state()
@@ -85,6 +90,8 @@ def io_advance_subround():
 @socketio.on('release_advance', namespace=namespace)
 def io_release_advance():
 	game = current_app.config["game"]
+	if game is None:
+		return
 	
 	to_release = game.release_advance()
 
@@ -96,6 +103,8 @@ def io_release_advance():
 @socketio.on('answer_correct', namespace=namespace)
 def io_answer_correct(answer_value):
 	game = current_app.config["game"]
+	if game is None:
+		return
 	
 	print("Received answer:", answer_value)
 	points_awarded = game.answer_correct(answer_value)
@@ -105,6 +114,8 @@ def io_answer_correct(answer_value):
 @socketio.on('answer_pass', namespace=namespace)
 def io_answer_pass():
 	game = current_app.config["game"]
+	if game is None:
+		return
 	
 	print("Received answer pass")
 	game.answer_pass()
@@ -115,6 +126,8 @@ def io_clock_start():
 	global thread
 
 	game = current_app.config["game"]
+	if game is None:
+		return
 	socketio.emit("clock_start")
 
 	# Add a socket IO background task in the Finale round
@@ -164,6 +177,8 @@ def timeout(event, game):
 @socketio.on('clock_stop', namespace=namespace)
 def io_clock_stop():
 	game = current_app.config["game"]
+	if game is None:
+		return
 	socketio.emit("clock_stop")
 
 	# Cancel Finale timer if there is one
@@ -177,6 +192,8 @@ def io_clock_stop():
 @socketio.on('clock_toggle', namespace=namespace)
 def io_clock_toggle():
 	game = current_app.config["game"]
+	if game is None:
+		return
 	
 	if not game.timer_running:
 		io_clock_start()
@@ -186,6 +203,8 @@ def io_clock_toggle():
 @socketio.on('open_deur_choose', namespace=namespace)
 def io_open_deur_choose(questioneer_index):
 	game = current_app.config["game"]
+	if game is None:
+		return
 	
 	print("Received Open deur choice:", questioneer_index)
 	video_filename = game.open_deur_choose(questioneer_index)
@@ -203,22 +222,23 @@ def io_host_skip_video():
 
 @socketio.on('restart_game', namespace=namespace)
 def io_restart_game():
-	"""Restart the game by reinitializing with the same players and questions"""
+	"""Restart with the same players, reloading the (possibly edited) question set"""
 	from erik.dsmtw import DeSlimsteMens
-	
+	from app.question_store import store, StoreError
+
 	game = current_app.config["game"]
-	
 	if game is None:
 		return
-	
-	# Get current configuration
-	questions_directory = current_app.config['questions_directory']
+
+	question_set = current_app.config.get('question_set')
 	player_names = [player.name for player in game.players]
-	
 	print("Restarting game with players:", player_names)
-	
-	# Create new game instance
-	current_app.config['game'] = DeSlimsteMens(player_names, questions_directory)
-	
-	# Broadcast the new initial state
+
+	try:
+		questions = store.get_set(question_set)
+	except StoreError as e:
+		print(f"Restart failed, keeping the current game: {e}")
+		return
+
+	current_app.config['game'] = DeSlimsteMens(player_names, questions)
 	broadcast_state()
