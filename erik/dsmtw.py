@@ -234,8 +234,10 @@ class DeSlimsteMens(Gameshow):
 		self.answers_found = []
 		self.answer_time = False
 
-		# Open deur is left out: players pick the question there
-		if self.current_round_text != "Open deur":
+		if self.current_round_text == "Open deur":
+			# No question until the player picks a questioneer
+			self.current_question = None
+		else:
 			# Subround 0 <=> question 0 etc.
 			self.set_current_question(self.current_subround)
 
@@ -396,7 +398,8 @@ class DeSlimsteMens(Gameshow):
 
 	def handle_list_answer_correct(self, answer_index, awarded_seconds):
 		"""Returns True if the answer was registered."""
-		if self.current_question is None or not _is_index(answer_index, len(self.current_question["answers"])):
+		answers = (self.current_question or {}).get("answers") or []
+		if not _is_index(answer_index, len(answers)):
 			log.warning("Ignoring answer %r: not an answer to this question", answer_index)
 			return False
 		if answer_index in self.answers_found:

@@ -211,6 +211,8 @@ def test_list_rounds_start_with_fewest_seconds():
 
 def test_open_deur_choice_is_validated():
 	game = go_to_round(new_game(), "Open deur")
+	assert game.current_question is None
+	assert game.answer_correct(0) is None  # nothing asked yet
 	assert game.open_deur_choose(99) is None
 	assert game.open_deur_choose("0") is None
 	assert game.open_deur_choose(1) == "https://youtu.be/abcdefghijk"
