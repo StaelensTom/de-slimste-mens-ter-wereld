@@ -18,13 +18,15 @@ class Timer {
 		Sound.playSound("clock");
 	}
 
-	stop() {
+	stop(endSound=true) {
 		if (this.interval != null) {
 			clearInterval(this.interval);
 		}
 		this.running = false;
 		Sound.stopSound("clock");
-		Sound.playSound("clock_end");
+		if (endSound) {
+			Sound.playSound("clock_end");
+		}
 	}
 
 	tick(deductPoints=true) {

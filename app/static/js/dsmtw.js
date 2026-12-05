@@ -16,6 +16,8 @@ class DeSlimsteMens extends Gameshow {
 			this.playRoundIntroClient(roundText); });
 		this.websocket.on('close_video_all', () => { 
 			AuxiliaryMedia.closeVideo(); });
+		this.websocket.on('restart_failed', (message) => {
+			alert("Herstarten is niet gelukt, het huidige spel loopt verder.\n\n" + message); });
 
 		this._currentSubroundText = null;
 
@@ -27,6 +29,12 @@ class DeSlimsteMens extends Gameshow {
 	}
 
 	renderState(state) {
+		// A new game (Herstart spel, or a new game from the start page): wipe what's
+		// left of the old one before rendering, as if this screen just opened
+		if (this.latestState != null && state.game_id !== this.latestState.game_id) {
+			this.resetForNewGame();
+		}
+
 		// First state render
 		if (this.latestState == null) {
 			this.latestState = state;
@@ -157,6 +165,20 @@ class DeSlimsteMens extends Gameshow {
 		{
 			this.renderStateGame(state);
 		}
+	}
+
+	resetForNewGame() {
+		if (this.timer) {
+			this.timer.stop(false);
+		}
+		AuxiliaryMedia.closeVideo();
+		document.querySelectorAll("audio[id^='snd_']").forEach(sound => sound.pause());
+		document.getElementById("bumper").className = "d-none";
+		// Rebuild the scoreboard: finalists only, or other players, came from the old game
+		document.getElementById("scores").innerHTML = "";
+		this.scores = new Scores();
+		// No "game over" sound or round bumper for the jump back to the start
+		this.latestState = null;
 	}
 
 	renderStateHost(state) {
