@@ -1,7 +1,7 @@
 /*
  * De Slimste Mens Ter Wereld: shared look for every page.
  *
- * A dark "winter night" theme: midnight blue surfaces, warm gold accents.
+ * Red game-show background with dark maroon panels and gold accents.
  * Every text/background pair below meets WCAG AA (4.5:1 for text, 3:1 for
  * large text and controls). Fonts are self-hosted (SIL OFL, see fonts/).
  */
@@ -43,20 +43,20 @@
 /* Design tokens */
 :root,
 [data-bs-theme="dark"] {
-	--night-0: #070b1f;
-	--night-1: #0d1430;
-	--night-2: #151e44;
-	--surface: #1a2452;
-	--surface-2: #232f66;
-	--surface-3: #2e3b7a;
+	--night-0: #2e0502;
+	--night-1: #4a0904;
+	--night-2: #b3260c;
+	--surface: #520a05;
+	--surface-2: #680f07;
+	--surface-3: #82180c;
 	--line: rgba(255, 255, 255, 0.16);
 	--line-strong: rgba(255, 255, 255, 0.32);
 
 	--text: #f5f7ff;          /* 16:1 on --night-1 */
-	--text-muted: #c3cbec;    /* 10:1 on --night-1, 8:1 on --surface */
-	--text-faint: #9ea8d4;    /* 6.4:1 on --night-1 */
+	--text-muted: #f8dcd2;    /* 13:1 on --surface, 4.8:1 on the brightest red */
+	--text-faint: #eebcae;    /* 9:1 on --surface */
 
-	--gold: #ffc94d;          /* accent; 11:1 on --night-1 */
+	--gold: #ffc94d;          /* accent; 10:1 on --surface */
 	--gold-strong: #ffb300;
 	--on-gold: #1d1400;       /* text on gold: 11:1 */
 	--teal: #5eead4;
@@ -120,9 +120,9 @@ body {
 	color: var(--text);
 	background-color: var(--night-1);
 	background-image:
-		radial-gradient(1200px 600px at 15% -10%, rgba(91, 110, 225, 0.35), transparent 60%),
-		radial-gradient(900px 500px at 110% 110%, rgba(255, 179, 0, 0.14), transparent 60%),
-		linear-gradient(180deg, var(--night-2) 0%, var(--night-0) 100%);
+		radial-gradient(1100px 650px at 50% -10%, rgba(230, 70, 25, 0.55), transparent 65%),
+		radial-gradient(900px 500px at 50% 115%, rgba(20, 0, 0, 0.45), transparent 60%),
+		linear-gradient(180deg, var(--night-2) 0%, #8c1a08 55%, #5c0b04 100%);
 	background-attachment: fixed;
 }
 
