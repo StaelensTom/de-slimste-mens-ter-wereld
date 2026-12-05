@@ -10,26 +10,33 @@ class OpenDeur {
 			answersElement.classList.add("d-none");
 
 			questioneersElement.innerHTML = "";
+			questioneersElement.style.setProperty("--cols", state.no_players <= 4 ? state.no_players : Math.ceil(state.no_players / 2));
 	
 			for (let i = 0; i < state.no_players; i++) {
-				let column = document.createElement("div");
-				column.className = "col";
-	
+				let card = document.createElement("button");
+				card.type = "button";
+				card.className = "questioneer-card";
+
 				let image = document.createElement("img");
 				image.className = "questioneer";
-			
+				image.alt = `Vraagsteller ${i + 1}`;
 				image.src = state.available_questions[i].image;
-	
+
+				let label = document.createElement("span");
+				label.textContent = `Vraag ${i + 1}`;
+
 				if (state.question_history.includes(i)) {
-					image.classList.add("chosen");
+					card.classList.add("chosen");
+					card.disabled = true;
 				} else {
-					column.onclick = () => {
+					card.onclick = () => {
 						dsmtw.openDeurChoose(i);
 					};
 				}
-	
-				column.appendChild(image);
-				questioneersElement.appendChild(column);
+
+				card.appendChild(image);
+				card.appendChild(label);
+				questioneersElement.appendChild(card);
 			}
 		}
 		// Answer time, so show answers

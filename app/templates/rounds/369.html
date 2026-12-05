@@ -1,15 +1,6 @@
 <script src="/static/js/rounds/369.js"></script>
 <div id="round_3-6-9" class="round">
-	<div>
-		<div class="host">
-			<h4 id="round_3-6-9_question" class="question">Vraag</h4>
-			<p id="round_3-6-9_answer" class="answer">Antwoord</p>
-			<div class="controls">
-				<button class="correct" onclick="javascript:dsmtw.correct();">Goed</button> <button onclick="javascript:dsmtw.pass();">Fout</button>
-			</div>
-		</div>
-	</div>
-	<div id="round_3-6-9_game_field">
+	<div id="round_3-6-9_game_field" class="qdots" aria-label="Vragen 1 tot 15">
 		<div id="369_circle_0" class="ThreeSixNine circle transparent small" dsmtw-question-number="1">
 			<p class="score" id="369_0">1</p>
 			<div id="369_circlebackground_0" class="background"></div>
@@ -69,6 +60,16 @@
 		<div id="369_circle_14" class="ThreeSixNine circle transparent small raised" dsmtw-question-number="15">
 			<p class="score" id="369_14">15</p>
 			<div id="369_circlebackground_14" class="background"></div>
+		</div>
+	</div>
+	<div class="host host-card">
+		<p class="host-label">Vraag</p>
+		<h2 id="round_3-6-9_question" class="question">Vraag</h2>
+		<p class="host-label">Antwoord</p>
+		<p id="round_3-6-9_answer" class="host-answer">Antwoord</p>
+		<div class="controls">
+			<button class="big-btn big-btn-green correct" onclick="dsmtw.correct();">✔ Goed</button>
+			<button class="big-btn big-btn-red" onclick="dsmtw.pass();">✖ Fout</button>
 		</div>
 	</div>
 </div>
