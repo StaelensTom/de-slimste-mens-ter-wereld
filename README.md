@@ -122,6 +122,15 @@ Each round has its own format (stored as JSON per question):
 
 5. Open your browser at `http://localhost:10965`
 
+### Tests
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+Tests run on every pull request (GitHub Actions).
+
 ## 🎨 Customization
 
 - **Styling**: Modify CSS in `app/static/css/`

@@ -533,26 +533,33 @@ class DeSlimsteMens(Gameshow):
 	#
 
 	def load_questions(self, questions_by_round):
-		"""Take the questions per round ({round: [question, ...]}) and check the counts.
+		"""Take the questions per round ({round: [question, ...]}).
 
-		Returns a list of warnings about rounds with too few questions.
+		Returns a list of problems with rounds that have too few questions.
 		"""
-		warnings = []
 		for i, round_text in enumerate(self.rounds):
-			questions = list(questions_by_round.get(round_text) or [])
-			self.questions[i] = questions
-			count = len(questions)
+			self.questions[i] = list(questions_by_round.get(round_text) or [])
+		return question_set_problems(questions_by_round, self.no_players)
 
-			if round_text == "3-6-9":
-				needed = self.settings["369_round_no"]
-			elif round_text == "Finale":
-				needed = 1
-			else:
-				needed = self.no_players
 
-			if count < needed:
-				warnings.append(f"{round_text}: {count} vragen, minstens {needed} nodig")
+ROUNDS = [ "3-6-9", "Open deur", "Puzzel", "Galerij", "Collectief geheugen", "Finale" ]
+QUESTIONS_IN_369 = 15
+PUZZLES_PER_PLAYER = 3
 
-		for warning in warnings:
-			print(warning)
-		return warnings
+
+def question_set_problems(questions_by_round, no_players):
+	"""Rounds that don't have enough questions to play with this many players."""
+	needed = {
+		"3-6-9": QUESTIONS_IN_369,
+		"Open deur": no_players,
+		"Puzzel": no_players * PUZZLES_PER_PLAYER,
+		"Galerij": no_players,
+		"Collectief geheugen": no_players,
+		"Finale": 1,
+	}
+	problems = []
+	for round_text in ROUNDS:
+		count = len(questions_by_round.get(round_text) or [])
+		if count < needed[round_text]:
+			problems.append(f"{round_text}: {count} vragen, minstens {needed[round_text]} nodig")
+	return problems

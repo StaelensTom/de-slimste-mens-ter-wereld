@@ -18,9 +18,6 @@ load_dotenv()
 # The rounds of the game, in playing order
 ROUNDS = ["3-6-9", "Open deur", "Puzzel", "Galerij", "Collectief geheugen", "Finale"]
 
-# Rounds that need at least one question per player
-PLAYER_LIMITING_ROUNDS = ["Open deur", "Puzzel", "Galerij", "Collectief geheugen"]
-DEFAULT_MAX_PLAYERS = 10
 
 TEMPLATE_SET = "default"
 PROTECTED_SETS = {TEMPLATE_SET}
@@ -59,10 +56,14 @@ class InvalidInput(StoreError):
 	status = 400
 
 
+# Questions one player uses in each round that limits the number of players
+QUESTIONS_PER_PLAYER = {"Open deur": 1, "Puzzel": 3, "Galerij": 1, "Collectief geheugen": 1}
+
+
 def max_players(round_counts):
-	"""Most players a set supports: each player needs a question in the limiting rounds."""
-	counts = [round_counts[r] for r in PLAYER_LIMITING_ROUNDS if round_counts.get(r)]
-	return min(counts) if counts else DEFAULT_MAX_PLAYERS
+	"""Most players a set supports: each player needs their own questions in some rounds."""
+	counts = [round_counts.get(r, 0) // n for r, n in QUESTIONS_PER_PLAYER.items()]
+	return min(counts)
 
 
 def validate_set_name(name):
