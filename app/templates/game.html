@@ -1,122 +1,90 @@
 {% extends "base.html" %}
+{% block title %}{% if host %}Presentator{% else %}Speler{% endif %} · De Slimste Mens Ter Wereld{% endblock %}
+{% block head %}
+	<link rel="stylesheet" href="/static/css/vendor/animate.min.css">
+	<link rel="stylesheet" href="/static/css/game.css">
+	<script src="/static/js/socket.io.js"></script>
+	{% if host %}{% include "host.html" %}{% else %}{% include "player.html" %}{% endif %}
+{% endblock %}
+{% block body_class %}game-page {% if host %}is-host{% else %}is-player{% endif %}{% endblock %}
 {% block content %}
-	{% if host %}
-		{% include "host.html" %}
-	{% else %}
-		{% include "player.html" %}
-	{% endif %}
-	<div id="bumper" class="d-none">
-		<h1 id="bumper_text">Wie dit leest, is zot</h1>
+	<div id="bumper" class="d-none" aria-live="polite">
+		<h1 id="bumper_text"></h1>
 	</div>
-	<div class="container-fluid {% if not host %}client{% endif %}">
-		<div class="host" style="position: fixed; top: 0; left: 0; right: 0; background: rgba(0, 0, 0, 0.8); padding: 10px; z-index: 9999; backdrop-filter: blur(5px); display: flex; justify-content: space-between; align-items: center;">
-			<div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
-				<button onclick="javascript:dsmtw.advanceRound();">Advance round</button>
-				<button onclick="javascript:dsmtw.correct();">Correct</button>
-				<button onclick="javascript:dsmtw.pass();">Pass</button>
-				<button onclick="javascript:dsmtw.clockStart();">Clock start</button>
-				<button onclick="javascript:dsmtw.clockStop();">Clock stop</button>
-				<button id="host_skip_video_btn" class="d-none" onclick="javascript:dsmtw.hostSkipVideo();" style="background-color: #dc3545; color: white; font-weight: bold;">⏭️ Skip Video (All Players)</button>
-				<h1 id="currentround" style="display: inline-block; margin: 0 0 0 10px;">current round</h1>
+
+	<div class="game-shell {% if not host %}client{% else %}hosting{% endif %}">
+		{% if host %}
+		<header class="hostbar host" aria-label="Bediening presentator">
+			<div class="hostbar-group">
+				<span id="currentround" class="round-pill" title="Huidige ronde">—</span>
+				<button class="hb-btn hb-good" onclick="dsmtw.correct();" title="Antwoord goed">✔ Goed</button>
+				<button class="hb-btn hb-bad" onclick="dsmtw.pass();" title="Fout of pas: beurt naar de volgende">✖ Fout / pas</button>
+				<button class="hb-btn" onclick="dsmtw.clockStart();">⏱ Start klok</button>
+				<button class="hb-btn" onclick="dsmtw.clockStop();">⏸ Stop klok</button>
+				<button class="hb-btn" onclick="dsmtw.advanceRound();" title="Sla de rest van deze ronde over">⏭ Volgende ronde</button>
+				<button id="host_skip_video_btn" class="hb-btn hb-danger d-none" onclick="dsmtw.hostSkipVideo();">⏭ Video overslaan (iedereen)</button>
 			</div>
-			<button onclick="javascript:dsmtw.restartGame();" 
-					style="background-color: #dc3545; color: white; border: 3px solid #a71d2a; padding: 10px 20px; font-size: 16px; font-weight: bold; border-radius: 8px; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.3); white-space: nowrap;"
-					onmouseover="this.style.backgroundColor='#c82333'" 
-					onmouseout="this.style.backgroundColor='#dc3545'">
-				⚠️ HERSTART SPEL
-			</button>
-		</div>
-		<button class="float host" onclick="javascript:dsmtw.releaseAdvance();">></button>
-		<div class="row full top align-items-center justify-content-center text-center">
-			<!-- Scores will go here -->
-			<div class="col-2" style="max-width: 350px;">
-				<div class="scores" id="scores">
-					<!-- Score badges will be generated automatically -->
+			<button class="hb-btn hb-danger hb-restart" onclick="dsmtw.restartGame();">⚠ Herstart spel</button>
+		</header>
+		{% endif %}
+
+		<main class="stage game" aria-live="polite">
+			<div id="container_auxiliaryMedia" class="auxiliaryMedia d-none">
+				<img id="auxiliaryMedia" alt="">
+				<button id="play_video_button" class="play-video d-none" onclick="dsmtw.releaseAdvance();">▶ Speel video</button>
+			</div>
+
+			<div id="round_start" class="round current">
+				<div class="start-panel host">
+					<p class="start-hint">Zet het spelersscherm op de tv en start dan een intro of meteen het spel.</p>
+					<button class="big-btn big-btn-blue" onclick="dsmtw.playMainIntro();">🎬 Intro „De Slimste Mens Ter Wereld”</button>
+					<button class="big-btn big-btn-green" onclick="dsmtw.playRoundIntro();">🎬 Intro „3-6-9”</button>
+					<button class="big-btn big-btn-gold" onclick="dsmtw.startGame();">▶ Start het spel</button>
 				</div>
-				<div>
-					<button class="clocktoggle host"
-							onclick="javascript:dsmtw.clockToggle();"
-							id="button_clock_toggle">Start klok</button>
+				<div class="start-panel player-only">
+					<p class="waiting-title">Even geduld…</p>
+					<p class="waiting-text">De presentator start zo meteen het spel.</p>
 				</div>
 			</div>
-			<!-- Actual game content will go here -->
-			<div class="col-10 game">
-				<div id="container_auxiliaryMedia" class="row justify-content-center pb-4 auxiliaryMedia">
-					<div class="col-6 text-center" style="position: relative;">
-						<img id="auxiliaryMedia">
-						<button id="play_video_button" class="d-none" 
-								onclick="javascript:dsmtw.releaseAdvance();" 
-								style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(220, 53, 69, 0.9); color: white; border: none; padding: 20px 40px; font-size: 24px; font-weight: bold; border-radius: 50px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.4); z-index: 100;"
-								onmouseover="this.style.backgroundColor='rgba(200, 35, 51, 0.95)'" 
-								onmouseout="this.style.backgroundColor='rgba(220, 53, 69, 0.9)'">
-							 Speel Video
-						</button>
-					</div>
-				</div>
-				<div id="round_start" class="round">
-					<div style="display: flex; flex-direction: column; gap: 20px; align-items: center;">
-						<button onclick="javascript:dsmtw.playMainIntro();" 
-								class="host" 
-								style="background-color: #007bff; color: white; border: none; padding: 15px 30px; font-size: 18px; font-weight: bold; border-radius: 8px; cursor: pointer; min-width: 300px;">
-							🎬 Intro "De Slimste Mens Ter Wereld"
-						</button>
-						<button onclick="javascript:dsmtw.playRoundIntro();" 
-								class="host" 
-								style="background-color: #28a745; color: white; border: none; padding: 15px 30px; font-size: 18px; font-weight: bold; border-radius: 8px; cursor: pointer; min-width: 300px;">
-							🎬 Intro "3-6-9"
-						</button>
-						<button onclick="javascript:dsmtw.startGame();" 
-								class="host" 
-								style="background-color: #dc3545; color: white; border: none; padding: 20px 40px; font-size: 20px; font-weight: bold; border-radius: 8px; cursor: pointer; min-width: 300px;">
-							▶️ Start het spel (zonder intro)
-						</button>
-					</div>
-				</div>
-				{% include "rounds/369.html" %}
-				{% include "rounds/OpenDeur.html" %}
-				{% include "rounds/Puzzel.html" %}
-				{% include "rounds/Galerij.html" %}
-				{% include "rounds/CollectiefGeheugen.html" %}
-				{% include "rounds/Finale.html" %}
-			</div>
+			{% include "rounds/369.html" %}
+			{% include "rounds/OpenDeur.html" %}
+			{% include "rounds/Puzzel.html" %}
+			{% include "rounds/Galerij.html" %}
+			{% include "rounds/CollectiefGeheugen.html" %}
+			{% include "rounds/Finale.html" %}
+		</main>
+
+		<footer class="scoreboard" aria-label="Scores">
+			<div class="scores" id="scores"></div>
+			<button class="clocktoggle host" onclick="dsmtw.clockToggle();" id="button_clock_toggle">Start klok</button>
+		</footer>
+
+		<button class="float host" onclick="dsmtw.releaseAdvance();" title="Ga verder">Verder ›</button>
+	</div>
+
+	<video id="auxiliaryMedia_video" class="d-none" playsinline></video>
+
+	<div id="auxiliaryMedia_youtube_container" class="d-none">
+		<div class="yt-frame">
+			<iframe id="auxiliaryMedia_youtube" title="Video" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
+			<button id="skip_video_button" onclick="AuxiliaryMedia.closeVideo()">⏭ Overslaan</button>
 		</div>
 	</div>
-	<video id="auxiliaryMedia_video" class="d-none"></video>
-	
-	<!-- YouTube Video Container -->
-	<div id="auxiliaryMedia_youtube_container" class="d-none" style="position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 10000; width: auto; height: auto;">
-		<div style="position: relative; background: rgba(0,0,0,0.95); padding: 30px; border-radius: 15px; box-shadow: 0 10px 40px rgba(0,0,0,0.8);">
-			<iframe id="auxiliaryMedia_youtube" 
-					style="width: 800px; height: 450px; display: block; border: none;" 
-					frameborder="0" 
-					allow="autoplay; encrypted-media">
-			</iframe>
-			<button id="skip_video_button" 
-					onclick="AuxiliaryMedia.closeVideo()" 
-					style="position: absolute; top: 10px; right: 10px; background: #dc3545; color: white; border: none; padding: 12px 24px; font-size: 18px; font-weight: bold; border-radius: 8px; cursor: pointer; box-shadow: 0 4px 8px rgba(0,0,0,0.5); z-index: 10001;"
-					onmouseover="this.style.backgroundColor='#c82333'" 
-					onmouseout="this.style.backgroundColor='#dc3545'">
-				⏭️ Skip
-			</button>
-		</div>
-	</div>
-	
-	<audio id="snd_bumper">
-  		<source src="/static/sounds/bumper.mp3" type="audio/mpeg">
-	</audio>
-	<audio id="snd_correct">
-  		<source src="/static/sounds/correct.mp3" type="audio/mpeg">
-	</audio>
-	<audio id="snd_clock">
-  		<source src="/static/sounds/clock.mp3" type="audio/mpeg">
-	</audio>
-	<audio id="snd_clock_end">
-  		<source src="/static/sounds/clock_end.mp3" type="audio/mpeg">
-	</audio>
-	<audio id="snd_intro">
-  		<source src="/static/sounds/intro.mp3" type="audio/mpeg">
-	</audio>
-	<audio id="snd_finale">
-  		<source src="/static/sounds/finale.mp3" type="audio/mpeg">
-	</audio>
+
+	<audio id="snd_bumper" preload="auto"><source src="/static/sounds/bumper.mp3" type="audio/mpeg"></audio>
+	<audio id="snd_correct" preload="auto"><source src="/static/sounds/correct.mp3" type="audio/mpeg"></audio>
+	<audio id="snd_clock" preload="auto"><source src="/static/sounds/clock.mp3" type="audio/mpeg"></audio>
+	<audio id="snd_clock_end" preload="auto"><source src="/static/sounds/clock_end.mp3" type="audio/mpeg"></audio>
+	<audio id="snd_intro" preload="auto"><source src="/static/sounds/intro.mp3" type="audio/mpeg"></audio>
+	<audio id="snd_finale" preload="auto"><source src="/static/sounds/finale.mp3" type="audio/mpeg"></audio>
+{% endblock %}
+{% block scripts %}
+	<script src="/static/js/gameshow.js"></script>
+	<script src="/static/js/misc/scores.js"></script>
+	<script src="/static/js/misc/AuxiliaryMedia.js"></script>
+	<script src="/static/js/misc/Answers.js"></script>
+	<script src="/static/js/misc/Timer.js"></script>
+	<script src="/static/js/misc/Bumper.js"></script>
+	<script src="/static/js/misc/Sound.js"></script>
+	<script src="/static/js/dsmtw.js"></script>
 {% endblock %}

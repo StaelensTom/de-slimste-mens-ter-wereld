@@ -16,7 +16,8 @@ class Scores {
 
 			let playerName = document.createElement("div")
 			playerName.className = "name";
-			playerName.innerHTML = player.name;
+			playerName.textContent = player.name;
+			playerName.title = player.name;
 
 			let innerCircle = document.createElement("div");
 			innerCircle.className = "circle";
@@ -29,8 +30,8 @@ class Scores {
 			let background = document.createElement("div");
 			background.className = "background";
 
-			circleBox.appendChild(playerName);
 			circleBox.appendChild(innerCircle);
+			circleBox.appendChild(playerName);
 			innerCircle.appendChild(score);
 			innerCircle.appendChild(background);
 
@@ -53,11 +54,14 @@ class Scores {
 			}
 
 			let circle = document.getElementById(this.getCircleElementName(playerIndex));
+			let circleBox = document.getElementById(this.getCircleBoxElementName(playerIndex));
 			circle.classList.remove("turn");
 			circle.classList.remove("spin");
+			circleBox.classList.remove("turn");
 
 			if (playerIndex == state.active_player_index) {
 				circle.classList.add("turn");
+				circleBox.classList.add("turn");
 
 				if (state.timer_running) {
 					circle.classList.add("spin");
@@ -78,6 +82,10 @@ class Scores {
 				playerIndex++
 			});
 		}
+
+		// Columns for the small-screen grid: one row up to 4 players, else two rows
+		let visible = document.querySelectorAll("#scores .circlebox:not(.d-none)").length;
+		document.getElementById("scores").style.setProperty("--cols-sm", visible <= 4 ? visible : Math.ceil(visible / 2));
 	}
 
 	adjustPlayerPoints(playerIndex, points) {

@@ -1,8 +1,11 @@
 {% extends "base.html" %}
+{% block title %}Er ging iets mis{% endblock %}
 {% block content %}
-	<div class="container text-center mt-5">
-		<h1>Er ging iets mis</h1>
-		<p class="fs-5 mt-3">{{ message }}</p>
-		<a href="/" class="btn btn-primary mt-3">Terug naar home</a>
-	</div>
+	<main class="container py-5 page-narrow text-center">
+		<div class="card p-4 p-sm-5 mt-sm-5">
+			<h1 class="h2">Er ging iets mis</h1>
+			<p class="fs-5 mt-3 mb-4">{{ message }}</p>
+			<a href="/" class="btn btn-primary btn-lg">Terug naar home</a>
+		</div>
+	</main>
 {% endblock %}

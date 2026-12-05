@@ -5,10 +5,13 @@ class ThreeSixNine {
 
 		// Highlight the current turn
 		circles.forEach(circle => {
-			circle.classList.remove("turn");
+			let number = parseInt(circle.getAttribute("dsmtw-question-number"));
+			circle.classList.remove("turn", "done");
 
-			if (state.current_subround + 1 == circle.getAttribute("dsmtw-question-number")) {
+			if (state.current_subround + 1 == number) {
 				circle.classList.add("turn");
+			} else if (number < state.current_subround + 1) {
+				circle.classList.add("done");
 			}
 		});
 

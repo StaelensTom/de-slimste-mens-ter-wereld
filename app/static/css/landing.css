@@ -1,24 +1,68 @@
-#title {
-	font-size: 250%;
+.landing {
+	max-width: 46rem;
+	padding-top: clamp(1.5rem, 6vh, 4rem);
+	padding-bottom: 1rem;
 }
 
-#title, #attribution {
-	position: relative;
-
-	z-index: 4;
+.landing-hero {
+	margin-bottom: clamp(1.25rem, 4vh, 2.5rem);
 }
 
-#halo {
-	position: absolute;
-	width: 20%;
-	height: auto;
+.landing-kicker {
+	font-family: var(--font-display);
+	color: var(--gold);
+	letter-spacing: 0.2em;
+	text-transform: uppercase;
+	font-size: 0.95rem;
+	margin-bottom: 0.5rem;
+}
 
-	top: -20%;
-    left: 50%;
+.landing-card {
+	max-width: 34rem;
+	margin-inline: auto;
+}
 
-    opacity: 1;
+.player-row .btn {
+	min-width: 3.2rem;
+}
 
-	z-index: 3;
+.landing-choose {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+	gap: 1rem;
+}
 
-    transform: translate(-50%, -50%);
+.role-tile {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	gap: 0.35rem;
+	padding: clamp(1.25rem, 4vw, 2.25rem) 1rem;
+	border-radius: var(--radius);
+	background: var(--surface);
+	border: 2px solid var(--line);
+	box-shadow: var(--shadow);
+	color: var(--text);
+	text-decoration: none;
+	transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.role-tile:hover, .role-tile:focus-visible {
+	color: #fff;
+	border-color: var(--gold);
+	background: var(--surface-2);
+	transform: translateY(-2px);
+}
+.role-icon {
+	font-size: 2.6rem;
+	line-height: 1;
+}
+.role-title {
+	font-family: var(--font-display);
+	font-weight: 600;
+	font-size: 1.5rem;
+	color: var(--gold);
+}
+.role-text {
+	color: var(--text-muted);
 }

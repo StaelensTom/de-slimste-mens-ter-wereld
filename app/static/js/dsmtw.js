@@ -52,12 +52,10 @@ class DeSlimsteMens extends Gameshow {
 			Sound.playSound("bumper");
 		}
 		
-		// Update data-round attribute for CSS styling
-		if (this.latestState.current_round_text != state.current_round_text) {
-			const gameContainer = document.querySelector('.game');
-			if (gameContainer && state.current_round_text) {
-				gameContainer.setAttribute('data-round', state.current_round_text);
-			}
+		// Update data-round attribute for CSS styling (also on the first render)
+		const gameContainer = document.querySelector('.game');
+		if (gameContainer) {
+			gameContainer.setAttribute('data-round', state.running ? state.current_round_text : 'start');
 		}
 
 		// If the clock has been stopped server side (this is possible when all answers were found),
@@ -79,7 +77,10 @@ class DeSlimsteMens extends Gameshow {
 		super.renderState(state);
 
 		// Debug
-		document.getElementById("currentround").innerHTML = state.current_round_text;
+		const roundLabel = document.getElementById("currentround");
+		if (roundLabel) {
+			roundLabel.textContent = state.running ? state.current_round_text : "Nog niet gestart";
+		}
 
 		// Hide all rounds...
 		let roundContainers = document.getElementsByClassName("round");

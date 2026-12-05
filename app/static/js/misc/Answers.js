@@ -25,8 +25,13 @@ class Answers {
 				answerTextElement.classList.add("blurry");
 			}
 
+			let answerRow = answerTextElement.closest(".answer");
+			answerRow.classList.remove("is-found", "clickable");
+			answerRow.onclick = null;
+
 			if (state.answers_found.includes(i)) {
 				answerScoreElement.classList.add("found");
+				answerRow.classList.add("is-found");
 
 				if (host) {
 					answerTextElement.classList.add("found");
@@ -43,10 +48,11 @@ class Answers {
 				}
 			} else {
 				if (host) {
-					answerTextElement.onclick = () => {
+					answerRow.classList.add("clickable");
+					answerRow.onclick = () => {
 						dsmtw.correct(i);
+					};
 				}
-				};
 			}
 		}
 	}

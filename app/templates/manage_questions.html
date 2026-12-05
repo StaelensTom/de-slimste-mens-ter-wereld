@@ -1,127 +1,94 @@
 {% extends "base.html" %}
+{% block title %}Vragen beheren · De Slimste Mens Ter Wereld{% endblock %}
+{% block head %}
+	<link rel="stylesheet" href="/static/css/editor.css">
+{% endblock %}
+{% block body_class %}editor-page{% endblock %}
 {% block content %}
-	<link rel="stylesheet" type="text/css" href="/static/css/landing.css">
-	<div class="container-fluid">
-		<div class="row">
-			<div class="col-12">
-				<div class="text-center mt-4 mb-4">
-					<h1>📝 Beheer Vragenlijsten</h1>
-					<div class="mt-2">
-						<a href="{{ url_for('main.landing') }}" class="btn btn-secondary">← Terug naar home</a>
-						<button class="btn btn-success" onclick="showCreateDialog()">+ Nieuwe vragenset maken</button>
-						<a href="/api/export" class="btn btn-outline-secondary">⬇️ Backup van alle sets</a>
-						<label class="btn btn-outline-secondary mb-0">
-							⬆️ Backup terugzetten
-							<input type="file" accept="application/json,.json" style="display: none;" onchange="importBackup(this)">
-						</label>
-						<form method="post" action="/logout" class="d-inline">
-							<button type="submit" class="btn btn-link">Uitloggen</button>
-						</form>
+	<div class="toast-stack" id="toasts" aria-live="polite"></div>
+
+	<header class="editor-header">
+		<div class="editor-header-inner">
+			<a href="{{ url_for('main.landing') }}" class="btn btn-quiet btn-sm">← Naar het spel</a>
+			<h1 class="editor-title">📝 Vragen beheren</h1>
+			<div class="editor-header-actions">
+				<button type="button" class="btn btn-primary btn-sm" onclick="showCreateDialog()">+ Nieuwe vragenset</button>
+				<a href="/api/export" class="btn btn-outline-light btn-sm">⬇ Backup van alles</a>
+				<label class="btn btn-outline-light btn-sm mb-0">
+					⬆ Backup terugzetten
+					<input type="file" accept="application/json,.json" class="visually-hidden" onchange="importBackup(this)">
+				</label>
+				<form method="post" action="/logout" class="d-inline">
+					<button type="submit" class="btn btn-link btn-sm">Uitloggen</button>
+				</form>
+			</div>
+		</div>
+	</header>
+
+	<div class="editor-layout">
+		<aside class="sets-panel panel" aria-labelledby="setsTitle">
+			<h2 id="setsTitle" class="panel-title">Vragensets</h2>
+			<div class="list-group list-group-flush" id="questionSetsList">
+				<div class="p-3 text-muted">Laden…</div>
+			</div>
+		</aside>
+
+		<section class="main-panel">
+			<div class="panel welcome" id="welcomeCard">
+				<h2 class="h3">Welkom in de vragen-editor</h2>
+				<p class="text-muted mb-0">Kies links een vragenset, of maak een nieuwe. Daarna kies je een ronde om vragen toe te voegen of aan te passen.</p>
+			</div>
+
+			<div id="setPanel" hidden>
+				<div class="panel set-head">
+					<div class="set-head-row">
+						<h2 class="h4 mb-0">Vragenset <span id="selectedSetName" class="text-gold"></span></h2>
+						<div class="d-flex flex-wrap gap-2">
+							<button type="button" class="btn btn-outline-light btn-sm" onclick="downloadSet()">⬇ Backup van deze set</button>
+							<button type="button" class="btn btn-outline-danger btn-sm" id="deleteSetBtn" onclick="deleteQuestionSet()" hidden>🗑 Verwijder set</button>
+						</div>
 					</div>
+					<div class="round-tabs" id="filesList" role="tablist" aria-label="Rondes"></div>
+					<p class="text-muted small mt-2 mb-0" id="roundHint">Kies een ronde om te bewerken.</p>
 				</div>
-				
-				<div class="row">
-					<!-- Left Panel: Question Sets and Files -->
-					<div class="col-md-4">
-						<div class="card">
-							<div class="card-header">
-								<h5>Vragensets</h5>
-							</div>
-							<div class="card-body">
-								<div class="list-group" id="questionSetsList">
-									<div class="text-muted">Laden...</div>
-								</div>
-							</div>
-						</div>
-						
-						<div class="card mt-3" id="filesCard" style="display: none;">
-							<div class="card-header d-flex justify-content-between align-items-center">
-								<h5>Rondes van <span id="selectedSetName"></span></h5>
-								<div>
-									<button class="btn btn-outline-secondary btn-sm" onclick="downloadSet()">⬇️ Backup</button>
-									<button class="btn btn-danger btn-sm" id="deleteSetBtn" onclick="deleteQuestionSet()" style="display: none;">
-										🗑️ Verwijder set
-									</button>
-								</div>
-							</div>
-							<div class="card-body">
-								<div class="list-group" id="filesList"></div>
-							</div>
-						</div>
+
+				<div id="editorCard" hidden>
+					<div class="editor-round-head">
+						<h2 class="h4 mb-0">Ronde: <span id="currentFileName"></span></h2>
+						<span id="unsavedBadge" class="badge text-bg-warning" hidden>niet opgeslagen</span>
 					</div>
-					
-					<!-- Right Panel: Question Editor -->
-					<div class="col-md-8">
-						<div class="card" id="editorCard" style="display: none;">
-							<div class="card-header d-flex justify-content-between align-items-center">
-								<h5>Bewerk: <span id="currentFileName"></span> <small id="unsavedBadge" class="badge bg-warning text-dark" style="display: none;">niet opgeslagen</small></h5>
-								<button class="btn btn-success" id="saveBtn" onclick="saveQuestions()">💾 Opslaan</button>
-							</div>
-							<div class="card-body">
-								<div id="questionsEditor"></div>
-								<button class="btn btn-primary mt-3" onclick="addQuestion()">+ Voeg vraag toe</button>
-							</div>
-						</div>
-						
-						<div class="card" id="welcomeCard">
-							<div class="card-body text-center p-5">
-								<h3>Welkom bij de Vragenlijst Editor</h3>
-								<p class="text-muted">Selecteer een vragenset en een ronde om te beginnen met bewerken.</p>
-							</div>
-						</div>
-					</div>
+					<div id="questionsEditor"></div>
 				</div>
+			</div>
+		</section>
+	</div>
+
+	<div class="action-bar" id="actionBar" hidden>
+		<div class="action-bar-inner">
+			<span id="saveStatus" class="save-status">Alles opgeslagen</span>
+			<div class="d-flex flex-wrap gap-2 justify-content-end">
+				<button type="button" class="btn btn-secondary" onclick="addQuestion()">+ Voeg vraag toe</button>
+				<button type="button" class="btn btn-primary" id="saveBtn" onclick="saveQuestions()" title="Opslaan (Ctrl+S)">💾 Opslaan</button>
 			</div>
 		</div>
 	</div>
-	
+
 	<!-- Create New Question Set Dialog -->
-	<div id="createDialog" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center;">
-		<div style="background: white; padding: 30px; border-radius: 10px; max-width: 500px; width: 90%;">
-			<h3>Nieuwe Vragenset Maken</h3>
-			<p>Een nieuwe vragenset wordt gemaakt op basis van de template.</p>
-			<div style="margin: 20px 0;">
-				<label style="display: block; margin-bottom: 5px; font-weight: bold;">Naam van de nieuwe vragenset:</label>
-				<input type="text" id="newSetName" placeholder="bijv: kerst-2024" style="width: 100%; padding: 10px; font-size: 16px; border: 1px solid #ccc; border-radius: 5px;">
-				<small style="color: #666; display: block; margin-top: 5px;">Gebruik alleen letters, cijfers, - en _</small>
-			</div>
-			<div id="createError" style="display: none; color: #dc3545; background: #f8d7da; padding: 10px; border-radius: 5px; margin: 10px 0;"></div>
-			<div style="text-align: right; margin-top: 20px;">
-				<button onclick="hideCreateDialog()" style="padding: 10px 20px; margin-right: 10px; background: #6c757d; color: white; border: none; border-radius: 5px; cursor: pointer;">Annuleren</button>
-				<button onclick="createNewSet()" style="padding: 10px 20px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer;">Aanmaken</button>
+	<div id="createDialog" class="modal-backdrop-custom" hidden>
+		<div class="panel dialog" role="dialog" aria-modal="true" aria-labelledby="createTitle">
+			<h2 id="createTitle" class="h4">Nieuwe vragenset</h2>
+			<p class="text-muted">De nieuwe set start als kopie van de template, zodat je meteen ziet hoe elke ronde eruitziet.</p>
+			<label for="newSetName" class="form-label">Naam</label>
+			<input type="text" id="newSetName" class="form-control form-control-lg" placeholder="bv. kerst-2026" autocomplete="off">
+			<div class="form-text">Alleen letters, cijfers, - en _</div>
+			<div id="createError" class="alert alert-danger mt-3 mb-0" role="alert" style="display: none;"></div>
+			<div class="d-flex justify-content-end gap-2 mt-4">
+				<button type="button" class="btn btn-secondary" onclick="hideCreateDialog()">Annuleren</button>
+				<button type="button" class="btn btn-primary" onclick="createNewSet()">Aanmaken</button>
 			</div>
 		</div>
 	</div>
-	
-	<style>
-		.question-item {
-			border: 1px solid #ddd;
-			padding: 15px;
-			margin-bottom: 15px;
-			border-radius: 5px;
-			background-color: #f8f9fa;
-		}
-		.question-item:hover {
-			background-color: #e9ecef;
-		}
-		.answer-item {
-			margin-left: 20px;
-			margin-bottom: 10px;
-		}
-		.btn-remove {
-			float: right;
-		}
-		.card-body {
-			max-height: 80vh;
-			overflow-y: auto;
-		}
-		#questionsEditor {
-			max-height: 70vh;
-			overflow-y: auto;
-			padding-right: 10px;
-		}
-	</style>
-	
+
 	<script>
 		const ROUNDS = {{ rounds | tojson }};
 		const TEMPLATE_SET = 'default';
@@ -130,6 +97,17 @@
 		let questionsData = null;
 		let currentVersion = null;     // version of the round as loaded, to detect conflicting saves
 		let savedSnapshot = null;
+		let setSummaries = {};
+
+		// Short message at the top of the screen instead of a blocking alert
+		function toast(message, kind = 'success') {
+			const el = document.createElement('div');
+			el.className = `toast-msg ${kind}`;
+			el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+			el.textContent = message;
+			document.getElementById('toasts').appendChild(el);
+			setTimeout(() => el.remove(), kind === 'error' ? 7000 : 3000);
+		}
 
 		function roundUrl(set, round) {
 			return `/api/sets/${encodeURIComponent(set)}/rounds/${encodeURIComponent(round)}`;
@@ -162,7 +140,10 @@
 		}
 
 		function refreshUnsavedBadge() {
-			document.getElementById('unsavedBadge').style.display = hasUnsavedChanges() ? 'inline' : 'none';
+			const dirty = hasUnsavedChanges();
+			document.getElementById('unsavedBadge').hidden = !dirty;
+			document.getElementById('saveStatus').textContent = dirty ? 'Niet-opgeslagen wijzigingen' : 'Alles opgeslagen';
+			document.getElementById('saveStatus').classList.toggle('dirty', dirty);
 		}
 
 		function confirmDiscard() {
@@ -178,6 +159,15 @@
 
 		document.addEventListener('DOMContentLoaded', () => {
 			document.getElementById('questionsEditor').addEventListener('change', refreshUnsavedBadge);
+			document.getElementById('newSetName').addEventListener('keydown', e => { if (e.key === 'Enter') createNewSet(); });
+			document.addEventListener('keydown', e => {
+				if (e.key === 'Escape') hideCreateDialog();
+				if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && currentFile) {
+					e.preventDefault();
+					if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+					saveQuestions();
+				}
+			});
 			loadQuestionSets();
 		});
 
@@ -197,29 +187,50 @@
 			formData.append('name', name.trim());
 			api('/api/sets/import', { method: 'POST', body: formData })
 				.then(data => {
-					alert(`✅ Vragenset "${data.name}" teruggezet`);
+					toast(`Vragenset "${data.name}" teruggezet`);
 					loadQuestionSets();
 					selectQuestionSet(data.name);
 				})
-				.catch(error => alert('❌ Terugzetten mislukt: ' + error.message));
+				.catch(error => toast('Terugzetten mislukt: ' + error.message, 'error'));
 		}
 		
+		function markActiveSet() {
+			document.querySelectorAll('#questionSetsList .set-item').forEach(b => {
+				const active = b.dataset.set === currentDirectory;
+				b.classList.toggle('active', active);
+				if (active) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+			});
+		}
+
 		async function loadQuestionSets() {
 			const list = document.getElementById('questionSetsList');
 			try {
 				const data = await api('/api/sets');
 				list.innerHTML = '';
+				setSummaries = {};
 				data.sets.forEach(set => {
+					setSummaries[set.name] = set;
 					const button = document.createElement('button');
-					button.className = 'list-group-item list-group-item-action';
-					button.textContent = `📁 ${set.name}` + (set.name === TEMPLATE_SET ? ' (template)' : '');
+					button.type = 'button';
+					button.className = 'list-group-item list-group-item-action set-item';
+					button.dataset.set = set.name;
+					const name = document.createElement('span');
+					name.className = 'set-name';
+					name.textContent = set.name;
+					button.appendChild(name);
+					const meta = document.createElement('span');
+					meta.className = 'set-meta';
+					meta.textContent = set.name === TEMPLATE_SET ? 'template'
+						: (set.max_players >= 2 ? `max ${set.max_players} spelers` : 'nog niet volledig');
+					button.appendChild(meta);
 					button.onclick = () => selectQuestionSet(set.name);
 					list.appendChild(button);
 				});
+				markActiveSet();
 			} catch (error) {
 				list.innerHTML = '';
 				const div = document.createElement('div');
-				div.className = 'alert alert-danger';
+				div.className = 'alert alert-danger m-2';
 				div.textContent = 'Kon de vragensets niet laden: ' + error.message;
 				list.appendChild(div);
 			}
@@ -228,11 +239,12 @@
 		function showCreateDialog() {
 			document.getElementById('newSetName').value = '';
 			document.getElementById('createError').style.display = 'none';
-			document.getElementById('createDialog').style.display = 'flex';
+			document.getElementById('createDialog').hidden = false;
+			document.getElementById('newSetName').focus();
 		}
 		
 		function hideCreateDialog() {
-			document.getElementById('createDialog').style.display = 'none';
+			document.getElementById('createDialog').hidden = true;
 		}
 		
 		function createNewSet() {
@@ -252,7 +264,7 @@
 			})
 			.then(data => {
 				hideCreateDialog();
-				alert(`✅ Vragenset "${data.name}" succesvol aangemaakt!`);
+				toast(`Vragenset "${data.name}" aangemaakt`);
 				loadQuestionSets();
 				selectQuestionSet(data.name);
 			})
@@ -268,14 +280,17 @@
 			currentFile = null;
 			questionsData = null;
 			document.getElementById('selectedSetName').textContent = directory;
-			document.getElementById('editorCard').style.display = 'none';
-			document.getElementById('welcomeCard').style.display = 'block';
+			document.getElementById('editorCard').hidden = true;
+			document.getElementById('actionBar').hidden = true;
+			document.getElementById('welcomeCard').hidden = true;
+			document.getElementById('roundHint').hidden = false;
 			
 			// The template can't be deleted
-			document.getElementById('deleteSetBtn').style.display = directory === TEMPLATE_SET ? 'none' : 'inline-block';
+			document.getElementById('deleteSetBtn').hidden = directory === TEMPLATE_SET;
 			
 			displayFiles(ROUNDS);
-			document.getElementById('filesCard').style.display = 'block';
+			document.getElementById('setPanel').hidden = false;
+			markActiveSet();
 		}
 		
 		function deleteQuestionSet() {
@@ -284,12 +299,12 @@
 			if (confirm(`Weet je zeker dat je de vragenset "${currentDirectory}" wilt verwijderen? Dit kan niet ongedaan worden gemaakt!`)) {
 				api(`/api/sets/${encodeURIComponent(currentDirectory)}`, { method: 'DELETE' })
 				.then(() => {
-					alert(`✅ Vragenset "${currentDirectory}" succesvol verwijderd!`);
+					alert(`Vragenset "${currentDirectory}" is verwijderd.`);
 					questionsData = null;
 					window.location.reload();
 				})
 				.catch(error => {
-					alert(`❌ Fout bij verwijderen: ${error.message}`);
+					toast(`Fout bij verwijderen: ${error.message}`, 'error');
 				});
 			}
 		}
@@ -298,11 +313,23 @@
 			const filesList = document.getElementById('filesList');
 			filesList.innerHTML = '';
 			
+			const counts = (setSummaries[currentDirectory] || {}).round_counts || {};
 			files.forEach(file => {
 				const button = document.createElement('button');
-				button.className = 'list-group-item list-group-item-action';
-				button.textContent = `📄 ${file}`;
-				if (file === currentFile) button.classList.add('active');
+				button.type = 'button';
+				button.className = 'round-tab';
+				button.setAttribute('role', 'tab');
+				button.setAttribute('aria-selected', file === currentFile ? 'true' : 'false');
+				const label = document.createElement('span');
+				label.textContent = file;
+				button.appendChild(label);
+				if (file in counts) {
+					const count = document.createElement('span');
+					count.className = 'round-count';
+					count.textContent = counts[file];
+					count.title = `${counts[file]} vragen`;
+					button.appendChild(count);
+				}
 				button.onclick = () => loadQuestions(file);
 				filesList.appendChild(button);
 			});
@@ -320,11 +347,13 @@
 					document.getElementById('currentFileName').textContent = filename;
 					displayFiles(ROUNDS);
 					displayQuestions(questionsData);
-					document.getElementById('welcomeCard').style.display = 'none';
-					document.getElementById('editorCard').style.display = 'block';
+					document.getElementById('roundHint').hidden = true;
+					document.getElementById('editorCard').hidden = false;
+					document.getElementById('actionBar').hidden = false;
+					refreshUnsavedBadge();
 				})
 				.catch(error => {
-					alert('❌ Fout bij laden van vragen: ' + error.message);
+					toast('Fout bij laden van vragen: ' + error.message, 'error');
 				});
 		}
 		
@@ -338,20 +367,22 @@
 				questionDiv.id = `question-${index}`;
 				
 				let html = `
-					<button class="btn btn-sm btn-danger btn-remove" onclick="removeQuestion(${index})">✕ Verwijder</button>
-					<h6>Item ${index + 1}</h6>
+					<div class="question-head">
+						<h3 class="question-title">${currentFile === 'Galerij' ? 'Reeks' : 'Vraag'} ${index + 1}</h3>
+						<button type="button" class="btn btn-sm btn-outline-danger" onclick="removeQuestion(${index})">🗑 Verwijder</button>
+					</div>
 				`;
 				
 				// Format 1: Simple question-answer (3-6-9)
 				if (q.hasOwnProperty('question') && q.hasOwnProperty('answer') && !q.hasOwnProperty('answers') && !q.hasOwnProperty('keywords')) {
 					html += `
 						<div class="mb-2">
-							<label class="form-label"><strong>Vraag:</strong></label>
+							<label class="form-label">Vraag</label>
 							<input type="text" class="form-control" value="${escapeHtml(q.question)}" 
 								   onchange="updateQuestion(${index}, 'question', this.value)">
 						</div>
 						<div class="mb-2">
-							<label class="form-label"><strong>Antwoord:</strong></label>
+							<label class="form-label">Antwoord</label>
 							<input type="text" class="form-control" value="${escapeHtml(q.answer)}" 
 								   onchange="updateQuestion(${index}, 'answer', this.value)">
 						</div>
@@ -359,22 +390,22 @@
 				}
 				// Format 2: Puzzel (keywords + answer)
 				else if (q.hasOwnProperty('keywords') && q.hasOwnProperty('answer')) {
-					html += `<div class="mb-2"><label class="form-label"><strong>Keywords:</strong></label>`;
+					html += `<div class="mb-2"><label class="form-label">Trefwoorden</label>`;
 					q.keywords.forEach((keyword, keywordIndex) => {
 						html += `
-							<div class="answer-item input-group mb-2">
+							<div class="input-group mb-2">
 								<input type="text" class="form-control" value="${escapeHtml(keyword)}" 
 									   onchange="updateKeyword(${index}, ${keywordIndex}, this.value)">
-								<button class="btn btn-outline-danger" onclick="removeKeyword(${index}, ${keywordIndex})">✕</button>
+								<button type="button" class="btn btn-outline-danger" title="Verwijder trefwoord" aria-label="Verwijder trefwoord" onclick="removeKeyword(${index}, ${keywordIndex})">✕</button>
 							</div>
 						`;
 					});
 					html += `
-						<button class="btn btn-sm btn-secondary" onclick="addKeyword(${index})">+ Keyword toevoegen</button>
+						<button type="button" class="btn btn-sm btn-secondary" onclick="addKeyword(${index})">+ Trefwoord toevoegen</button>
 					</div>`;
 					html += `
 						<div class="mb-2">
-							<label class="form-label"><strong>Antwoord:</strong></label>
+							<label class="form-label">Antwoord</label>
 							<input type="text" class="form-control" value="${escapeHtml(q.answer)}" 
 								   onchange="updateQuestion(${index}, 'answer', this.value)">
 						</div>
@@ -382,7 +413,7 @@
 				}
 				// Format 3: Galerij (images[] + answers[])
 				else if (q.hasOwnProperty('images') && q.hasOwnProperty('answers')) {
-					html += `<div class="mb-3"><label class="form-label"><strong>Afbeeldingen & Antwoorden:</strong></label>`;
+					html += `<div class="mb-3"><label class="form-label">Afbeeldingen en antwoorden</label>`;
 					
 					// Show each image-answer pair
 					const maxItems = Math.max(q.images.length, q.answers.length);
@@ -391,11 +422,11 @@
 						const answer = q.answers[i] || '';
 						
 						html += `
-							<div class="card mb-3" style="border-left: 3px solid #007bff;">
-								<div class="card-body">
+							<div class="sub-item mb-3">
+								<div>
 									<div class="row">
-										<div class="col-md-5">
-											<label class="form-label"><strong>Afbeelding ${i + 1}:</strong></label>
+										<div class="col-lg-5">
+											<label class="form-label">Afbeelding ${i + 1}</label>
 											${image ? `
 												<div class="mb-2">
 													<img src="${escapeHtml(image)}" 
@@ -420,18 +451,18 @@
 													<input type="file" class="form-control" accept="image/*" 
 														   onchange="uploadGalerijImage(${index}, ${i}, this)">
 													<button class="btn btn-outline-secondary" type="button" 
-															onclick="this.previousElementSibling.click()">Upload</button>
+															onclick="this.previousElementSibling.click()">Uploaden</button>
 												</div>
 											</div>
 										</div>
-										<div class="col-md-5">
-											<label class="form-label"><strong>Antwoord ${i + 1}:</strong></label>
+										<div class="col-lg-5">
+											<label class="form-label">Antwoord ${i + 1}</label>
 											<input type="text" class="form-control" value="${escapeHtml(answer)}" 
 												   onchange="updateGalerijAnswer(${index}, ${i}, this.value)"
 												   placeholder="Antwoord bij deze afbeelding">
 										</div>
-										<div class="col-md-2 d-flex align-items-end">
-											<button class="btn btn-outline-danger w-100" 
+										<div class="col-lg-2 d-flex align-items-end">
+											<button type="button" class="btn btn-outline-danger w-100" 
 													onclick="removeGalerijItem(${index}, ${i})">
 												🗑️ Verwijder
 											</button>
@@ -443,8 +474,8 @@
 					}
 					
 					html += `
-						<button class="btn btn-sm btn-success" onclick="addGalerijItem(${index})">
-							+ Afbeelding & Antwoord toevoegen
+						<button type="button" class="btn btn-sm btn-secondary" onclick="addGalerijItem(${index})">
+							+ Afbeelding en antwoord toevoegen
 						</button>
 					</div>`;
 				}
@@ -456,7 +487,7 @@
 					if (q.hasOwnProperty('question')) {
 						html += `
 							<div class="mb-2">
-								<label class="form-label"><strong>Vraag:</strong></label>
+								<label class="form-label">Vraag</label>
 								<input type="text" class="form-control" value="${escapeHtml(q.question)}" 
 									   onchange="updateQuestion(${index}, 'question', this.value)">
 							</div>
@@ -469,8 +500,8 @@
 						const autoThumbnail = videoId ? `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg` : '';
 						
 						html += `
-							<div class="mb-3 p-3 border rounded" style="background-color: #f8f9fa;">
-								<label class="form-label"><strong>🎥 YouTube Video:</strong></label>
+							<div class="mb-3 p-3 sub-item">
+								<label class="form-label">🎥 YouTube-video</label>
 								<input type="text" class="form-control mb-2" value="${escapeHtml(q.video)}" 
 									   placeholder="https://www.youtube.com/watch?v=..."
 									   onchange="updateVideoWithThumbnail(${index}, this.value)">
@@ -478,7 +509,7 @@
 								
 								${videoId ? `
 									<div class="mt-3">
-										<label class="form-label small"><strong>📺 Video Preview:</strong></label>
+										<label class="form-label small">📺 Voorbeeld</label>
 										<div class="ratio ratio-16x9" style="max-width: 400px;">
 											<iframe src="https://www.youtube.com/embed/${videoId}" allowfullscreen></iframe>
 										</div>
@@ -495,7 +526,7 @@
 						
 						html += `
 							<div class="mb-3">
-								<label class="form-label"><strong>🖼️ Thumbnail Afbeelding:</strong></label>
+								<label class="form-label">🖼️ Afbeelding</label>
 								${q.image ? `
 									<div class="mb-2">
 										<img src="${escapeHtml(q.image)}" 
@@ -511,7 +542,7 @@
 										   value="${escapeHtml(q.image)}"
 										   placeholder="https://example.com/image.jpg of laat leeg voor YouTube thumbnail"
 										   onchange="updateQuestion(${index}, 'image', this.value)">
-									${isAutoThumbnail ? '<small class="text-success">✓ Gebruikt YouTube thumbnail</small>' : ''}
+									${isAutoThumbnail ? '<small class="text-success-emphasis">✓ Gebruikt de YouTube-thumbnail</small>' : ''}
 								</div>
 								
 								<div class="mb-2">
@@ -520,7 +551,7 @@
 										<input type="file" class="form-control" accept="image/*" 
 											   onchange="uploadQuestionImage(${index}, this)">
 										<button class="btn btn-outline-secondary" type="button" 
-												onclick="this.previousElementSibling.click()">Upload</button>
+												onclick="this.previousElementSibling.click()">Uploaden</button>
 									</div>
 								</div>
 							</div>
@@ -528,18 +559,18 @@
 					}
 					
 					// Add answers
-					html += `<div class="mb-2"><label class="form-label"><strong>Antwoorden:</strong></label>`;
+					html += `<div class="mb-2"><label class="form-label">Antwoorden</label>`;
 					q.answers.forEach((answer, answerIndex) => {
 						html += `
-							<div class="answer-item input-group mb-2">
+							<div class="input-group mb-2">
 								<input type="text" class="form-control" value="${escapeHtml(answer)}" 
 									   onchange="updateAnswer(${index}, ${answerIndex}, this.value)">
-								<button class="btn btn-outline-danger" onclick="removeAnswer(${index}, ${answerIndex})">✕</button>
+								<button type="button" class="btn btn-outline-danger" title="Verwijder antwoord" aria-label="Verwijder antwoord" onclick="removeAnswer(${index}, ${answerIndex})">✕</button>
 							</div>
 						`;
 					});
 					html += `
-						<button class="btn btn-sm btn-secondary" onclick="addAnswer(${index})">+ Antwoord toevoegen</button>
+						<button type="button" class="btn btn-sm btn-secondary" onclick="addAnswer(${index})">+ Antwoord toevoegen</button>
 					</div>`;
 				}
 				
@@ -592,7 +623,7 @@
 			
 			// Show loading
 			const originalText = inputElement.nextElementSibling.textContent;
-			inputElement.nextElementSibling.textContent = '⏳ Uploading...';
+			inputElement.nextElementSibling.textContent = '⏳ Uploaden…';
 			inputElement.disabled = true;
 			
 			api(`/api/sets/${encodeURIComponent(currentDirectory)}/media`, {
@@ -604,7 +635,7 @@
 				displayQuestions(questionsData);
 			})
 			.catch(error => {
-				alert('❌ Upload mislukt: ' + error.message);
+				toast('Upload mislukt: ' + error.message, 'error');
 			})
 			.finally(() => {
 				inputElement.nextElementSibling.textContent = originalText;
@@ -689,7 +720,7 @@
 				displayQuestions(questionsData);
 			})
 			.catch(error => {
-				alert('❌ Upload mislukt: ' + error.message);
+				toast('Upload mislukt: ' + error.message, 'error');
 				card.innerHTML = originalContent;
 			});
 		}
@@ -751,6 +782,13 @@
 		function addQuestion() {
 			questionsData.push(newQuestionFor(currentFile));
 			displayQuestions(questionsData);
+			const items = document.querySelectorAll('#questionsEditor .question-item');
+			const last = items[items.length - 1];
+			if (last) {
+				last.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				const field = last.querySelector('input[type=text]');
+				if (field) field.focus({ preventScroll: true });
+			}
 		}
 		
 		function removeQuestion(index) {
@@ -768,7 +806,7 @@
 			
 			const saveBtn = document.getElementById('saveBtn');
 			saveBtn.disabled = true;
-			saveBtn.textContent = '⏳ Opslaan...';
+			saveBtn.textContent = '⏳ Opslaan…';
 			try {
 				const data = await api(roundUrl(currentDirectory, currentFile), {
 					method: 'PUT',
@@ -777,8 +815,13 @@
 				});
 				currentVersion = data.version;
 				savedSnapshot = JSON.stringify(questionsData);
+				const summary = setSummaries[currentDirectory];
+				if (summary && summary.round_counts) {
+					summary.round_counts[currentFile] = questionsData.length;
+					displayFiles(ROUNDS);
+				}
 				refreshUnsavedBadge();
-				alert('✅ Vragen opgeslagen!');
+				toast('Vragen opgeslagen');
 			} catch (error) {
 				if (error.status === 409) {
 					if (confirm('⚠️ Iemand anders heeft deze ronde intussen aangepast.\n\nOK = jouw versie toch opslaan (hun wijzigingen gaan verloren)\nAnnuleren = niets opslaan, zodat je hun versie kan bekijken')) {
@@ -787,7 +830,7 @@
 						return saveQuestions(true);
 					}
 				} else {
-					alert('❌ Opslaan mislukt, je wijzigingen staan nog in de editor: ' + error.message);
+					toast('Opslaan mislukt, je wijzigingen staan nog in de editor: ' + error.message, 'error');
 				}
 			} finally {
 				saveBtn.disabled = false;
