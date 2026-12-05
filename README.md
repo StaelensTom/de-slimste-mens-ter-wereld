@@ -64,12 +64,12 @@ Both views stay synchronized in real-time!
 
 ### Online Editor
 
-1. Navigate to **"Beheer vragenlijsten"** (Manage Questions)
+1. Navigate to **"Beheer vragenlijsten"** (Manage Questions) and enter the editor password
 2. Select a question set and a round
 3. Create or modify questions
 4. Click **"💾 Opslaan"**: the round is saved to the database in one step. If someone else saved the same round in the meantime, the editor asks before overwriting.
 
-The `default` set is the template for new sets and can't be deleted.
+The `default` set is the template for new sets and can't be deleted. Each question is checked before saving (fields per round, links must start with `https://`). Use the backup buttons to download or restore sets as JSON.
 
 ### Question Format
 

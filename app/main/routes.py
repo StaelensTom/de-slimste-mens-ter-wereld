@@ -1,4 +1,9 @@
-from flask import current_app, jsonify, render_template, request
+import hmac
+import json
+import os
+from datetime import datetime, timezone
+
+from flask import current_app, jsonify, redirect, render_template, request, session, url_for
 
 from erik.dsmtw import DeSlimsteMens
 from app.question_store import ROUNDS, StoreError, InvalidInput, store
@@ -18,6 +23,56 @@ def handle_store_error(error):
 	if request.path.startswith("/api/") or request.is_json:
 		return jsonify({"success": False, "error": str(error)}), error.status
 	return render_template("error.html", message=str(error)), error.status
+
+
+#
+# Editor password
+#
+
+EDITOR_SESSION_KEY = "editor"
+
+
+def editor_password():
+	return os.environ.get("EDITOR_PASSWORD", "")
+
+
+def _is_safe_next(target):
+	return bool(target) and target.startswith("/") and not target.startswith("//")
+
+
+@main.before_app_request
+def require_editor_login():
+	"""The question editor and its API need the editor password (when one is set)."""
+	path = request.path
+	if not (path.startswith("/manage_questions") or path.startswith("/api/")):
+		return None
+	if not editor_password() or session.get(EDITOR_SESSION_KEY):
+		return None
+	if path.startswith("/api/"):
+		return jsonify({"success": False, "error": "Log opnieuw in om vragen te bewerken"}), 401
+	return redirect(url_for("main.login", next=request.full_path.rstrip("?")))
+
+
+@main.route("/login", methods=["GET", "POST"])
+def login():
+	next_url = request.values.get("next")
+	if not _is_safe_next(next_url):
+		next_url = url_for("main.manage_questions")
+	error = None
+	if request.method == "POST":
+		given = request.form.get("password", "")
+		if editor_password() and hmac.compare_digest(given.encode(), editor_password().encode()):
+			session.permanent = True
+			session[EDITOR_SESSION_KEY] = True
+			return redirect(next_url)
+		error = "Fout wachtwoord"
+	return render_template("login.html", error=error, next_url=next_url), 401 if error else 200
+
+
+@main.route("/logout", methods=["POST"])
+def logout():
+	session.pop(EDITOR_SESSION_KEY, None)
+	return redirect(url_for("main.landing"))
 
 
 #
@@ -138,3 +193,45 @@ def api_upload_media(name):
 		raise InvalidInput("Geen bestand gekozen")
 	url = store.upload_image(name, file.filename, file.read(), file.mimetype)
 	return jsonify({"success": True, "url": url}), 201
+
+
+#
+# Backups
+#
+
+def _download(data, filename):
+	response = current_app.response_class(
+		json.dumps(data, ensure_ascii=False, indent=2), mimetype="application/json")
+	response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+	return _no_cache(response)
+
+
+def _today():
+	return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+@main.route("/api/sets/<string:name>/export")
+def api_export_set(name):
+	return _download(store.export_set(name), f"{name}-{_today()}.json")
+
+
+@main.route("/api/export")
+def api_export_all():
+	sets = [store.export_set(s["name"]) for s in store.list_sets()]
+	return _download({"format": "dsmtw-backup/1", "sets": sets}, f"dsmtw-backup-{_today()}.json")
+
+
+@main.route("/api/sets/import", methods=["POST"])
+def api_import_set():
+	file = request.files.get("file")
+	if file is None:
+		raise InvalidInput("Geen bestand gekozen")
+	try:
+		backup = json.load(file.stream)
+	except (ValueError, UnicodeDecodeError):
+		raise InvalidInput("Dit is geen geldig backupbestand")
+	if not isinstance(backup, dict) or "rounds" not in backup:
+		raise InvalidInput("Dit is geen backup van één vragenset")
+	name = request.form.get("name") or backup.get("name")
+	name = store.import_set(name, backup["rounds"])
+	return jsonify({"success": True, "name": name}), 201

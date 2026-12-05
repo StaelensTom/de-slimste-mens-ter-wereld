@@ -173,8 +173,11 @@ class QuestionStore:
 	def save_round(self, name, round_type, questions, expected_version=None, check_version=True):
 		"""Replace a round atomically. Raises Conflict if someone saved it in the meantime."""
 		validate_round(round_type)
-		if not isinstance(questions, list):
-			raise InvalidInput("Vragen moeten een lijst zijn")
+		from app.question_schema import normalize_round, QuestionFormatError
+		try:
+			questions = normalize_round(round_type, questions)
+		except QuestionFormatError as e:
+			raise InvalidInput(str(e), status=422)
 		result = self._run(self.client.rpc("save_round", {
 			"p_set": name,
 			"p_round": round_type,
@@ -183,6 +186,35 @@ class QuestionStore:
 			"p_check_version": check_version,
 		}))
 		return result.data
+
+	# Backups
+
+	def export_set(self, name):
+		return {"format": "dsmtw-question-set/1", "name": name, "rounds": self.get_set(name)}
+
+	def import_set(self, name, rounds):
+		"""Create a new set from a backup. Every round is checked before anything is written."""
+		from app.question_schema import normalize_round, QuestionFormatError
+		name = validate_set_name(name)
+		if not isinstance(rounds, dict):
+			raise InvalidInput("Ongeldig backupbestand: 'rounds' ontbreekt")
+		clean = {}
+		for round_type, questions in rounds.items():
+			validate_round(round_type)
+			try:
+				clean[round_type] = normalize_round(round_type, questions)
+			except QuestionFormatError as e:
+				raise InvalidInput(f"{round_type}, {e}", status=422)
+
+		self.create_set(name)
+		try:
+			for round_type in ROUNDS:
+				self.save_round(name, round_type, clean.get(round_type, []), check_version=False)
+		except StoreError:
+			# Don't leave a half-imported set behind
+			self.delete_set(name)
+			raise
+		return name
 
 	# Media
 
