@@ -33,11 +33,6 @@ class DeSlimsteMens extends Gameshow {
 
 			// We need to make a timer so we can cancel it, basically
 			this.setupTimer();
-
-			// Timer could have started before we loaded the page!
-			if (state.timer_running) {
-				this.timer.start();
-			}
 		}
 
 		// Detect game start - automatic intro disabled, use manual intro buttons instead
@@ -69,6 +64,12 @@ class DeSlimsteMens extends Gameshow {
 		// we need to stop our local clock
 		if (!state.timer_running && this.timer.running) {
 			this.clockStopped();
+		}
+
+		// A screen that (re)connects while the clock runs picks it up where the server is
+		if (state.timer_running && !this.timer.running) {
+			this.latestState = state;
+			this.clockStarted();
 		}
 
 		// Save the latest state
@@ -189,9 +190,11 @@ class DeSlimsteMens extends Gameshow {
 	}
 
 	setupTimer() {
+		// clock_seconds_left counts a clock that is already running on the server
+		const secondsLeft = this.latestState.clock_seconds_left ?? this.latestState.active_player.points;
 		this.timer = new Timer(this.scores,
 							   this.latestState.active_player_index,
-							   this.latestState.active_player.points);
+							   Math.round(secondsLeft));
 	}
 
 	clockStart() {
@@ -199,6 +202,10 @@ class DeSlimsteMens extends Gameshow {
 	}
 
 	clockStarted() {
+		// Never leave an old timer ticking next to the new one
+		if (this.timer && this.timer.running) {
+			this.timer.stop();
+		}
 		this.setupTimer();
 		this.timer.start();
 	}

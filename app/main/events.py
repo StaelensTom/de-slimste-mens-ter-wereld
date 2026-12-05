@@ -1,244 +1,198 @@
-import json
-import time
+"""Socket.IO events: the host and player screens talk to the game here.
 
-# Flask stuff
-from flask import session
-from flask_socketio import emit, join_room, leave_room
-from .. import socketio
+Every event changes the one game in app.config["game"] and then sends the new
+state to all screens. Events can arrive at the same time (two screens, a double
+click), so every change happens while holding game_lock.
+"""
+import functools
+import logging
+import threading
 
 from flask import current_app
+from flask_socketio import emit
 
-from threading import Event
+from .. import socketio
 
-thread_event = Event()
-thread = None
+log = logging.getLogger(__name__)
 
-namespace = ""
+game_lock = threading.RLock()
 
-@socketio.on('connect', namespace=namespace)
-def io_connect():
-	print("Client connected")
-	broadcast_state()
-	
-def broadcast_state():
-	global thread
 
-	game = current_app.config["game"]
-	
-	# If game is not initialized yet, don't broadcast
-	if game is None:
-		return
+def current_game():
+	return current_app.config.get("game")
 
-	# Stop countdown-to-zero timer if it changed automatically
-	if not game.timer_running:
-		if thread is not None:
-			thread_event.clear()
 
+def broadcast_state(game):
 	socketio.emit("state", game.as_dict())
 
-def broadcast_video(video_filename):
-	socketio.emit("video", video_filename)
 
-@socketio.on('play_main_intro', namespace=namespace)
+def game_event(name):
+	"""Handle a host event: run it on the current game under the lock, then broadcast the state.
+
+	The handler gets the game as its first argument and is skipped when no game is set up.
+	"""
+	def decorator(handler):
+		@socketio.on(name)
+		@functools.wraps(handler)
+		def wrapper(*args):
+			with game_lock:
+				game = current_game()
+				if game is None:
+					return
+				handler(game, *args)
+				broadcast_state(current_game())
+		return wrapper
+	return decorator
+
+
+@socketio.on("connect")
+def io_connect():
+	# Only the screen that (re)connected needs the state
+	with game_lock:
+		game = current_game()
+		if game is not None:
+			emit("state", game.as_dict())
+
+
+#
+# Intros and video
+#
+
+@socketio.on("play_main_intro")
 def io_play_main_intro():
 	"""Play the main 'De Slimste Mens Ter Wereld' intro without starting the game"""
 	socketio.emit("play_main_intro_client")
 
-@socketio.on('play_round_intro', namespace=namespace)
+
+@socketio.on("play_round_intro")
 def io_play_round_intro():
-	"""Play the current round intro (3-6-9) without advancing"""
-	game = current_app.config["game"]
-	if game:
+	"""Play the current round's intro without advancing"""
+	game = current_game()
+	if game is not None:
 		socketio.emit("play_round_intro_client", game.current_round_text)
 
-@socketio.on('start_game', namespace=namespace)
-def io_start_game():
-	game = current_app.config["game"]
-	if game is None:
-		return
 
-	game.start_game()
-	broadcast_state()
-
-@socketio.on('advance', namespace=namespace)
-def io_advance():
-	game = current_app.config["game"]
-	if game is None:
-		return
-	
-	game.advance()
-	broadcast_state()
-
-@socketio.on('advance_round', namespace=namespace)
-def io_advance_round():
-	game = current_app.config["game"]
-	if game is None:
-		return
-	
-	game.advance_round()
-	broadcast_state()
-
-@socketio.on('advance_subround', namespace=namespace)
-def io_advance_subround():
-	game = current_app.config["game"]
-	if game is None:
-		return
-	
-	game.advance_subround()
-	broadcast_state()
-
-@socketio.on('release_advance', namespace=namespace)
-def io_release_advance():
-	game = current_app.config["game"]
-	if game is None:
-		return
-	
-	to_release = game.release_advance()
-
-	if to_release == "video":
-		broadcast_video(game.current_question["video"])
-
-	broadcast_state()
-
-@socketio.on('answer_correct', namespace=namespace)
-def io_answer_correct(answer_value):
-	game = current_app.config["game"]
-	if game is None:
-		return
-	
-	print("Received answer:", answer_value)
-	points_awarded = game.answer_correct(answer_value)
-	socketio.emit("points_awarded", points_awarded)
-	broadcast_state()
-
-@socketio.on('answer_pass', namespace=namespace)
-def io_answer_pass():
-	game = current_app.config["game"]
-	if game is None:
-		return
-	
-	print("Received answer pass")
-	game.answer_pass()
-	broadcast_state()
-
-@socketio.on('clock_start', namespace=namespace)
-def io_clock_start():
-	global thread
-
-	game = current_app.config["game"]
-	if game is None:
-		return
-	socketio.emit("clock_start")
-
-	# Add a socket IO background task in the Finale round
-	# Yes, I have to do this outside the game logic because socket io is stupid
-	# Don't ask, I spent way too much time getting this to work
-	if thread is None and game.current_round_text == "Finale":
-		thread_event.set()
-		# We start a background task which will run continuously while the clock is running
-		thread = socketio.start_background_task(timeout, thread_event, game)
-
-	game.clock_start()
-	broadcast_state()
-
-def timeout(event, game):
-	global thread
-
-	# How long should we wait until the game ends?
-	seconds_loop = game.active_player.points
-
-	try:
-		# Keep alive while seconds are positive and timer is running
-		while seconds_loop > 0 and event.is_set():
-			socketio.sleep(1)
-
-			# State can have changed during sleep
-			if not event.is_set():
-				break
-
-			# Sleep tick
-			seconds_loop -= 1
-			print("Tick", seconds_loop)
-	
-		# Do not end game if event is cancelled prematurely
-		if seconds_loop > 0:
-			thread = None
-			event.clear()
-			return
-
-		# Else, declare a winner
-		game.timeout()
-		socketio.emit("state", game.as_dict())
-		event.clear()
-		thread = None
-	except:
-		pass
-
-@socketio.on('clock_stop', namespace=namespace)
-def io_clock_stop():
-	game = current_app.config["game"]
-	if game is None:
-		return
-	socketio.emit("clock_stop")
-
-	# Cancel Finale timer if there is one
-	global thread
-	if thread is not None:
-		thread_event.clear()
-
-	game.clock_stop()
-	broadcast_state()
-
-@socketio.on('clock_toggle', namespace=namespace)
-def io_clock_toggle():
-	game = current_app.config["game"]
-	if game is None:
-		return
-	
-	if not game.timer_running:
-		io_clock_start()
-	else:
-		io_clock_stop()
-
-@socketio.on('open_deur_choose', namespace=namespace)
-def io_open_deur_choose(questioneer_index):
-	game = current_app.config["game"]
-	if game is None:
-		return
-	
-	print("Received Open deur choice:", questioneer_index)
-	video_filename = game.open_deur_choose(questioneer_index)
-
-	broadcast_state()
-
-	if video_filename:
-		broadcast_video(video_filename)
-
-@socketio.on('host_skip_video', namespace=namespace)
+@socketio.on("host_skip_video")
 def io_host_skip_video():
-	"""Host skips video for all players"""
-	print("Host skipping video for all players")
+	"""Host closes the video on every screen"""
 	socketio.emit("close_video_all")
 
-@socketio.on('restart_game', namespace=namespace)
-def io_restart_game():
+
+#
+# Game flow
+#
+
+@game_event("start_game")
+def io_start_game(game):
+	game.start_game()
+
+
+@game_event("advance_round")
+def io_advance_round(game):
+	game.advance_round()
+
+
+@game_event("advance_subround")
+def io_advance_subround(game):
+	game.advance_subround()
+
+
+@game_event("release_advance")
+def io_release_advance(game):
+	if game.release_advance() == "video" and game.current_question:
+		video = game.current_question.get("video")
+		if video:
+			socketio.emit("video", video)
+
+
+@game_event("answer_correct")
+def io_answer_correct(game, answer_index=None):
+	points_awarded = game.answer_correct(answer_index)
+	socketio.emit("points_awarded", points_awarded)
+
+
+@game_event("answer_pass")
+def io_answer_pass(game):
+	game.answer_pass()
+
+
+@game_event("open_deur_choose")
+def io_open_deur_choose(game, questioneer_index):
+	video = game.open_deur_choose(questioneer_index)
+	if video:
+		socketio.emit("video", video)
+
+
+@game_event("restart_game")
+def io_restart_game(game):
 	"""Restart with the same players, reloading the (possibly edited) question set"""
 	from erik.dsmtw import DeSlimsteMens
-	from app.question_store import store, StoreError
+	from app.question_store import StoreError
+	from app.main import routes
 
-	game = current_app.config["game"]
-	if game is None:
-		return
-
-	question_set = current_app.config.get('question_set')
 	player_names = [player.name for player in game.players]
-	print("Restarting game with players:", player_names)
-
 	try:
-		questions = store.get_set(question_set)
+		questions = routes.store.get_set(current_app.config.get("question_set"))
 	except StoreError as e:
-		print(f"Restart failed, keeping the current game: {e}")
+		log.error("Restart failed, keeping the current game: %s", e)
 		return
 
-	current_app.config['game'] = DeSlimsteMens(player_names, questions)
-	broadcast_state()
+	game.clock_stop(pass_turn=False)
+	current_app.config["game"] = DeSlimsteMens(player_names, questions)
+	log.info("Game restarted with players %s", player_names)
+
+
+#
+# Clock
+#
+
+def start_clock(game):
+	if not game.clock_start():
+		return
+	socketio.emit("clock_start")
+	# In the Finale, running out of seconds ends the game, even if nobody presses anything
+	if game.current_round_text == "Finale":
+		socketio.start_background_task(watch_finale_clock, current_app._get_current_object(),
+									   game, game.timer_start)
+
+
+def stop_clock(game):
+	if game.clock_stop():
+		socketio.emit("clock_stop")
+
+
+@game_event("clock_start")
+def io_clock_start(game):
+	start_clock(game)
+
+
+@game_event("clock_stop")
+def io_clock_stop(game):
+	stop_clock(game)
+
+
+@game_event("clock_toggle")
+def io_clock_toggle(game):
+	if game.timer_running:
+		stop_clock(game)
+	else:
+		start_clock(game)
+
+
+def watch_finale_clock(app, game, timer_start):
+	"""Runs while one Finale clock runs; ends the game when the active finalist hits zero.
+
+	Stops as soon as that clock is stopped or restarted, or another game began.
+	"""
+	while True:
+		with game_lock:
+			if app.config.get("game") is not game or not game.timer_running \
+				or game.timer_start != timer_start:
+				return
+			seconds_left = game.clock_seconds_left()
+			if seconds_left <= 0:
+				game.timeout()
+				socketio.emit("clock_stop")
+				broadcast_state(game)
+				return
+		socketio.sleep(min(1.0, seconds_left))
