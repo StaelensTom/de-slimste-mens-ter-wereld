@@ -53,7 +53,7 @@ body.game-page {
 	justify-content: space-between;
 	gap: 0.4rem;
 	padding: 0.5rem 0.75rem;
-	background: rgba(7, 11, 31, 0.92);
+	background: rgba(46, 5, 2, 0.92);
 	border-bottom: 1px solid var(--line);
 	position: relative;
 	z-index: 10;
@@ -376,7 +376,7 @@ body.game-page {
 	align-items: center;
 	gap: 0.5rem;
 	padding: clamp(0.5rem, 1.5vh, 1rem) clamp(0.5rem, 2vw, 2rem) calc(clamp(0.5rem, 1.5vh, 1rem) + env(safe-area-inset-bottom));
-	background: linear-gradient(to top, rgba(7, 11, 31, 0.95), rgba(7, 11, 31, 0.55));
+	background: linear-gradient(to top, rgba(46, 5, 2, 0.95), rgba(46, 5, 2, 0.55));
 	border-top: 1px solid var(--line);
 }
 .hosting .scoreboard {
@@ -406,7 +406,7 @@ body.game-page {
 	border-radius: 50%;
 	display: grid;
 	place-items: center;
-	background: radial-gradient(circle at 35% 30%, var(--surface-3), var(--night-1) 75%);
+	background: radial-gradient(circle at 35% 30%, #d8461c, #7a1507 78%);
 	border: 3px solid var(--line-strong);
 	container-type: inline-size;
 	transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -654,7 +654,7 @@ button.float {
 	padding: 5vw;
 	text-align: center;
 	background:
-		radial-gradient(60% 60% at 50% 50%, rgba(255, 201, 77, 0.18), transparent 70%),
+		radial-gradient(60% 60% at 50% 50%, rgba(255, 140, 60, 0.35), transparent 70%),
 		linear-gradient(180deg, var(--night-2), var(--night-0));
 }
 #bumper h1 {
