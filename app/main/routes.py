@@ -3,12 +3,11 @@ import random
 import glob
 import json
 
-from flask import session, redirect, url_for, render_template, request, send_file, jsonify
+from flask import session, redirect, url_for, render_template, request, send_file, send_from_directory, jsonify, abort
 from . import main
 
 from flask import current_app
 from erik.dsmtw import DeSlimsteMens
-from app.github_sync import github_sync
 from app.db_service import db_service
 from app.main.routes_db import (
     get_all_question_sets_db,
@@ -66,31 +65,39 @@ def host(callback=None):
 def player(callback=None):
 	return render_template('game.html', host=False)
 
+MEDIA_EXTENSIONS = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.mp4', '.webm', '.mp3', '.wav', '.ogg'}
+
+def _question_dir_path(directory):
+	"""Return the absolute path of a question folder, or None if it is not one.
+
+	Only plain folder names in the app's working directory that contain
+	question JSON files are allowed, so this can't be used to read other files.
+	"""
+	if not directory or directory.startswith(('.', '_')) or '/' in directory or '\\' in directory:
+		return None
+	path = os.path.abspath(directory)
+	if os.path.dirname(path) != os.path.abspath('.') or not os.path.isdir(path):
+		return None
+	if not glob.glob(os.path.join(path, '*.json')):
+		return None
+	return path
+
+def _send_media(directory, filename):
+	path = _question_dir_path(directory)
+	if path is None or os.path.splitext(filename)[1].lower() not in MEDIA_EXTENSIONS:
+		abort(404)
+	# send_from_directory refuses paths that escape the folder
+	return send_from_directory(path, filename)
+
 @main.route('/resources/<string:filename>')
 def display_label_image(filename):
-	global_questions_directory = current_app.config["questions_directory"]
-
-	if not os.path.isabs(global_questions_directory):
-		path = os.path.abspath(os.path.join("..", global_questions_directory, filename))
-	else:
-		path = os.path.abspath(os.path.join(global_questions_directory, filename))
-
-	return send_file(path)
+	directory = os.path.basename(os.path.normpath(current_app.config["questions_directory"] or ''))
+	return _send_media(directory, filename)
 
 @main.route('/resources/<string:directory>/<string:filename>')
 def display_directory_image(directory, filename):
 	"""Serve images from a specific question directory"""
-	# Get absolute path
-	abs_directory = os.path.abspath(directory)
-	
-	if not os.path.isdir(abs_directory):
-		return "Directory not found", 404
-	
-	filepath = os.path.join(abs_directory, filename)
-	if not os.path.isfile(filepath):
-		return "File not found", 404
-	
-	return send_file(filepath)
+	return _send_media(directory, filename)
 
 @main.route('/initialize_game', methods=['POST'])
 def initialize_game():
@@ -269,65 +276,11 @@ def delete_question_set(directory):
 	else:
 		return jsonify(result), 403 if 'protected' in result.get('error', '').lower() else 404
 
-@main.route('/sync_to_github', methods=['POST'])
-def sync_to_github():
-	"""Manually trigger GitHub sync with cooldown"""
-	import time
-	
-	# Check cooldown (5 minutes = 300 seconds)
-	last_sync_time = current_app.config.get('last_manual_sync', 0)
-	current_time = time.time()
-	cooldown_seconds = 300  # 5 minutes
-	
-	if current_time - last_sync_time < cooldown_seconds:
-		remaining = int(cooldown_seconds - (current_time - last_sync_time))
-		minutes = remaining // 60
-		seconds = remaining % 60
-		return jsonify({
-			'success': False, 
-			'error': f'Wacht nog {minutes}m {seconds}s voordat je opnieuw kunt opslaan'
-		}), 429
-	
-	# Perform sync
-	try:
-		synced_count = sync_all_question_sets()
-		current_app.config['last_manual_sync'] = current_time
-		current_app.config['last_sync_time'] = current_time
-		
-		return jsonify({
-			'success': True, 
-			'message': f'{synced_count} vragenset(s) opgeslagen naar server',
-			'synced_count': synced_count
-		})
-	except Exception as e:
-		return jsonify({'success': False, 'error': str(e)}), 500
-
-def sync_all_question_sets():
-	"""Sync all question sets to GitHub"""
-	if not github_sync.enabled:
-		print("⚠️ GitHub sync is disabled")
-		return 0
-	
-	synced_count = 0
-	
-	# Get all question directories (exclude template)
-	for item in os.listdir('.'):
-		if os.path.isdir(item) and not item.startswith('.') and not item.startswith('_') and item != 'template':
-			if glob.glob(os.path.join(item, '*.json')):
-				try:
-					commit_message = f"Auto-sync: {item}"
-					if github_sync.commit_directory(item, commit_message):
-						synced_count += 1
-						print(f"✅ Synced {item} to GitHub")
-				except Exception as e:
-					print(f"⚠️ Failed to sync {item}: {e}")
-	
-	return synced_count
-
 @main.route('/upload_image/<string:directory>', methods=['POST'])
 def upload_image(directory):
 	"""Upload an image file to a question directory"""
-	if not os.path.isdir(directory):
+	directory_path = _question_dir_path(directory)
+	if directory_path is None:
 		return jsonify({'success': False, 'error': 'Directory not found'}), 404
 	
 	if 'image' not in request.files:
@@ -347,7 +300,7 @@ def upload_image(directory):
 		# Generate unique filename
 		import uuid
 		unique_filename = f"{uuid.uuid4().hex[:8]}{file_ext}"
-		filepath = os.path.join(directory, unique_filename)
+		filepath = os.path.join(directory_path, unique_filename)
 		
 		# Save file
 		file.save(filepath)
