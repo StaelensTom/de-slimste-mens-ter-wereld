@@ -1,0 +1,23 @@
+name: Keep Supabase awake
+
+# A free Supabase project pauses after a week without activity.
+# /healthz runs a tiny database query, which counts as activity.
+on:
+  schedule:
+    - cron: "17 6 */3 * *"  # every 3 days
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the game (wakes Render, then queries Supabase)
+        run: |
+          for attempt in 1 2 3; do
+            if curl -fsS --max-time 120 https://de-slimste-mens-ter-wereld.onrender.com/healthz; then
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::The game or its database did not answer"
+          exit 1

@@ -36,4 +36,4 @@ In the question editor, **⬇️ Backup van alle sets** downloads every set as o
 - Tables `question_sets` and `questions`, storage bucket `question-media` (public read).
 - Schema changes live in `supabase/migrations/` and are applied in order (Supabase dashboard → SQL editor, or `supabase db push`).
 - Only the server's secret key can read or write questions; the public (anon/publishable) key has no access.
-- A free project is paused after a week without activity. Restore it from the Supabase dashboard if the app says it can't reach the database.
+- A free project is paused after a week without activity. The `Keep Supabase awake` GitHub workflow calls `/healthz` every 3 days to prevent that. If it still pauses, restore it from the Supabase dashboard.

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 from flask import current_app, jsonify, redirect, render_template, request, session, url_for
 
-from erik.dsmtw import DeSlimsteMens
+from erik.dsmtw import DeSlimsteMens, question_set_problems
 from app.question_store import ROUNDS, StoreError, InvalidInput, store
 
 from . import main
@@ -119,6 +119,9 @@ def manage_questions():
 def start_game(question_set, player_names):
 	"""Load the set from the store and make it the current game."""
 	questions = store.get_set(question_set)
+	problems = question_set_problems(questions, len(player_names))
+	if problems:
+		raise InvalidInput("Deze vragenset is niet volledig: " + "; ".join(problems), status=422)
 	game = DeSlimsteMens(player_names, questions)
 	current_app.config["question_set"] = question_set
 	current_app.config["game"] = game
@@ -235,3 +238,10 @@ def api_import_set():
 	name = request.form.get("name") or backup.get("name")
 	name = store.import_set(name, backup["rounds"])
 	return jsonify({"success": True, "name": name}), 201
+
+
+@main.route("/healthz")
+def healthz():
+	"""For uptime checks; also keeps the free Supabase project from pausing."""
+	ok = store.health_check()
+	return jsonify({"ok": ok, "database": "ok" if ok else "unreachable"}), 200 if ok else 503

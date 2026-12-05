@@ -21,6 +21,7 @@ ROUND_FIELDS = {
 MEDIA_PATTERN = re.compile(r"^(https?://\S+|/static/\S+)$")
 
 MAX_QUESTIONS_PER_ROUND = 100
+GALERIJ_SIZE = 10
 
 
 class QuestionFormatError(ValueError):
@@ -71,7 +72,9 @@ def normalize_round(round_type, questions):
 						_check_media(v, where)
 			clean[field] = value
 
-		if round_type == "Galerij" and len(clean["images"]) != len(clean["answers"]):
-			raise QuestionFormatError(f"{where}: evenveel afbeeldingen als antwoorden nodig")
+		if round_type == "Puzzel" and len(clean["keywords"]) != 4:
+			raise QuestionFormatError(f"{where}: een puzzel heeft precies 4 trefwoorden")
+		if round_type == "Galerij" and (len(clean["images"]), len(clean["answers"])) != (GALERIJ_SIZE, GALERIJ_SIZE):
+			raise QuestionFormatError(f"{where}: een galerij heeft precies {GALERIJ_SIZE} afbeeldingen met elk een antwoord")
 		result.append(clean)
 	return result
