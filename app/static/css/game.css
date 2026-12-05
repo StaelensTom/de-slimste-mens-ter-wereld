@@ -765,3 +765,33 @@ button.float {
 		-webkit-line-clamp: 1;
 	}
 }
+
+/* Game-board lettering: condensed capitals for answers, tiles, scores and names */
+.answer,
+#round_Puzzel_puzzle_table td,
+.circlebox .score,
+.circlebox .name,
+.ThreeSixNine.circle .score,
+.host-answer,
+.round-pill,
+#bumper h1 {
+	font-family: var(--font-board);
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+.answer {
+	font-weight: 500;
+}
+.answer .score,
+.circlebox .score,
+.ThreeSixNine.circle .score {
+	font-weight: 600;
+	letter-spacing: 0;
+}
+.circlebox .name {
+	font-weight: 500;
+}
+#round_Puzzel_puzzle_table td {
+	font-weight: 600;
+	line-height: 1.1;
+}
