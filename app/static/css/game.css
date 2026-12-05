@@ -235,8 +235,18 @@ body.game-page {
 .host-card-row .controls {
 	margin-top: 0;
 }
+/* While the game waits for "Verder", Goed/Fout keep their place but can't be seen or hit,
+   and "Verder" shows up right next to them (never on top of them) */
 .unadvanced .controls {
 	visibility: hidden;
+}
+.controls .advance-btn {
+	display: none;
+}
+.unadvanced .controls .advance-btn {
+	display: inline-flex;
+	align-items: center;
+	visibility: visible;
 }
 
 .big-btn {
@@ -379,9 +389,6 @@ body.game-page {
 	background: linear-gradient(to top, rgba(46, 5, 2, 0.95), rgba(46, 5, 2, 0.55));
 	border-top: 1px solid var(--line);
 }
-.hosting .scoreboard {
-	padding-right: 8.5rem;
-}
 .scores {
 	display: flex;
 	flex-wrap: wrap;
@@ -469,24 +476,37 @@ body.game-page {
 	display: inline-flex;
 }
 
-/* Host "go on" button */
-button.float {
-	display: none;
-	position: fixed;
-	right: 1rem;
-	bottom: calc(1rem + env(safe-area-inset-bottom));
-	z-index: 1500;
-	font-size: 1.35rem;
+/* Host "go on" button: in the host bar right after Goed / Fout, and in the round's own
+   Goed / Fout row. Its place in the host bar is kept, so nothing shifts when it appears. */
+.hb-advance {
+	visibility: hidden;
+	background: var(--gold);
+	border-color: var(--gold);
+	color: var(--on-gold);
 	font-weight: 700;
-	padding: 0.7em 1.4em;
-	border-radius: 999px;
-	border: 0;
+}
+.hb-advance:hover {
 	background: var(--gold);
 	color: var(--on-gold);
+	filter: brightness(1.1);
+}
+.unadvanced .hb-advance {
+	visibility: visible;
 	animation: pulse 1.8s ease-in-out infinite;
 }
-.unadvanced button.float {
-	display: inline-flex;
+.unadvanced .controls .advance-btn {
+	animation: pulse 1.8s ease-in-out infinite;
+}
+/* Short pause after Goed / Fout / Verder, so a double tap doesn't press the next button too */
+.input-locked .advance-btn,
+.input-locked .controls .big-btn,
+.input-locked .hb-good,
+.input-locked .hb-bad,
+.input-locked .answer {
+	pointer-events: none;
+}
+.input-locked .advance-btn {
+	opacity: 0.6;
 }
 
 /* 3-6-9 */
@@ -742,13 +762,6 @@ button.float {
 	.hb-btn {
 		font-size: 0.85rem;
 		padding: 0.45rem 0.6rem;
-	}
-	.hosting .scoreboard {
-		padding-right: 0.5rem;
-		padding-bottom: 4.5rem;
-	}
-	button.float {
-		font-size: 1.1rem;
 	}
 }
 

@@ -19,6 +19,7 @@
 				<span id="currentround" class="round-pill" title="Huidige ronde">—</span>
 				<button class="hb-btn hb-good" onclick="dsmtw.correct();" title="Antwoord goed">✔ Goed</button>
 				<button class="hb-btn hb-bad" onclick="dsmtw.pass();" title="Fout of pas: beurt naar de volgende">✖ Fout / pas</button>
+				<button class="hb-btn hb-advance advance-btn" onclick="dsmtw.releaseAdvance();" title="Ga verder">Verder ›</button>
 				<button class="hb-btn" onclick="dsmtw.clockStart();">⏱ Start klok</button>
 				<button class="hb-btn" onclick="dsmtw.clockStop();">⏸ Stop klok</button>
 				<button class="hb-btn" onclick="dsmtw.advanceRound();" title="Sla de rest van deze ronde over">⏭ Volgende ronde</button>
@@ -58,8 +59,6 @@
 			<div class="scores" id="scores"></div>
 			<button class="clocktoggle host" onclick="dsmtw.clockToggle();" id="button_clock_toggle">Start klok</button>
 		</footer>
-
-		<button class="float host" onclick="dsmtw.releaseAdvance();" title="Ga verder">Verder ›</button>
 	</div>
 
 	<video id="auxiliaryMedia_video" class="d-none" playsinline></video>

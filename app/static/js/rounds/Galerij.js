@@ -22,12 +22,9 @@ class Galerij {
 				dsmtw.correct(state.galerij_index);
 			};
 
-			// Hide the "correct" button in the overview stage
-			if (state.overview) {
-				correctButton.classList.add("d-none");
-			} else {
-				correctButton.classList.remove("d-none");
-			}
+			// Hide the "correct" button in the overview stage, but keep its place
+			// so the other buttons (and "Verder") never move onto it
+			correctButton.classList.toggle("invisible", Boolean(state.overview));
 		}
 
 	}

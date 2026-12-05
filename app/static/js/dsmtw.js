@@ -95,11 +95,14 @@ class DeSlimsteMens extends Gameshow {
 		// or render game start if host
 		document.getElementById(`round_${currentRound}`).classList.add("current");
 
-		document.body.classList.remove("unadvanced");
 		// Add a specific class if to_advance is not null
-		if (state.to_advance != null) {
-			document.body.classList.add("unadvanced");
+		const waiting = state.to_advance != null;
+		if (waiting != document.body.classList.contains("unadvanced")) {
+			// "Verder" just appeared or disappeared: ignore taps for a moment,
+			// so a double tap on Goed / Fout / Verder doesn't also press the next button
+			this.lockInput();
 		}
+		document.body.classList.toggle("unadvanced", waiting);
 
 		document.body.classList.remove("clocktogglevisible");
 		// Add a specific class if clock toggle is visible
@@ -164,14 +167,28 @@ class DeSlimsteMens extends Gameshow {
 
 	}
 
+	/* Double-tap guard */
+	lockInput(ms = DeSlimsteMens.INPUT_LOCK_MS) {
+		this.inputLockedUntil = Date.now() + ms;
+		document.body.classList.add("input-locked");
+		clearTimeout(this.inputLockTimer);
+		this.inputLockTimer = setTimeout(() => document.body.classList.remove("input-locked"), ms);
+	}
+
+	inputLocked() {
+		return Date.now() < (this.inputLockedUntil || 0);
+	}
+
 	/* Communication */
 	correct(answerValue = null)
 	{
+		if (this.inputLocked()) return;
 		this.websocket.emit("answer_correct", answerValue);
 	}
 
 	pass()
 	{
+		if (this.inputLocked()) return;
 		this.websocket.emit("answer_pass");
 	}
 
@@ -229,6 +246,8 @@ class DeSlimsteMens extends Gameshow {
 	}
 
 	releaseAdvance() {
+		if (this.inputLocked()) return;
+		this.lockInput();
 		this.websocket.emit("release_advance");
 	}
 
@@ -246,5 +265,8 @@ class DeSlimsteMens extends Gameshow {
 		}
 	}
 }
+
+// How long taps are ignored right after "Verder" appears or is pressed
+DeSlimsteMens.INPUT_LOCK_MS = 700;
 
 dsmtw = new DeSlimsteMens();
