@@ -125,20 +125,27 @@ def io_open_deur_choose(game, questioneer_index):
 
 @game_event("restart_game")
 def io_restart_game(game):
-	"""Restart with the same players, reloading the (possibly edited) question set"""
-	from erik.dsmtw import DeSlimsteMens
+	"""Restart with the same players and question set (reloaded, so edits count).
+
+	Scores, clock and rounds start over. If the set can't be loaded, the current
+	game goes on and only the presenter who pressed the button hears why.
+	"""
 	from app.question_store import StoreError
 	from app.main import routes
 
 	player_names = [player.name for player in game.players]
+	question_set = current_app.config.get("question_set")
 	try:
-		questions = routes.store.get_set(current_app.config.get("question_set"))
+		routes.start_game(question_set, player_names)
 	except StoreError as e:
 		log.error("Restart failed, keeping the current game: %s", e)
+		emit("restart_failed", str(e) or "De vragenset kon niet geladen worden")
 		return
 
-	game.clock_stop(pass_turn=False)
-	current_app.config["game"] = DeSlimsteMens(player_names, questions)
+	# Stop the old clock (and with it a Finale clock watcher) and any video on the screens
+	if game.clock_stop(pass_turn=False):
+		socketio.emit("clock_stop")
+	socketio.emit("close_video_all")
 	log.info("Game restarted with players %s", player_names)
 
 

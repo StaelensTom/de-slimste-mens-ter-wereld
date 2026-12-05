@@ -1,5 +1,6 @@
 """A generic game show: rounds, subrounds and players. DeSlimsteMens builds on it."""
 import logging
+import secrets
 
 log = logging.getLogger(__name__)
 
@@ -18,6 +19,8 @@ class Gameshow:
 	def __init__(self, name, rounds, player_names):
 		self.name = name
 		self.running = False
+		# Changes with every new game, so open screens know to start over
+		self.game_id = secrets.token_hex(4)
 
 		# e.g. [ "3-6-9", "Open deur", "Galerij" ]
 		self.rounds = list(rounds)
