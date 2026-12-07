@@ -25,7 +25,7 @@ Tools and playbooks for writing new question sets with Claude (the quiz-master s
 
 ## What the checker catches
 - Everything the game itself refuses (it reuses `app/question_schema.py`) and too few questions for the number of players (`erik/dsmtw.py`).
-- Placeholders ("Question 11?", "Answer 1"), empty texts, the wrong number of answers (Open deur 4, Collectief geheugen 5, Finale 5), duplicate answers, answers given away in the question.
+- Placeholders ("Question 11?", "Answer 1"), empty texts, the wrong number of answers (Open deur 4, Collectief geheugen 5, Finale 5), duplicate answers, answers given away in the question, finale questions phrased as an open list ("Noem 5 ...").
 - Puzzel boards (3 puzzles per player) with a keyword twice or a keyword that gives away its answer.
 - Videos the game can't play, start times the game ignores, image hosts that block or expire links.
 - Missing difficulty, sources or media notes; rounds where players get unequally hard questions.
