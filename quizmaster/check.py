@@ -59,6 +59,10 @@ FRAGILE_HOSTS = ("encrypted-tbn", "gstatic.com", "googleusercontent.com", "looka
 				 "shutterstock.com", "freepik.com", "gettyimages")
 SIGNED_PARAMS = re.compile(r"[?&](s|sig|signature|token|itok|expires|X-Amz-Signature)=", re.I)
 
+# "Noem 5 ..." / "Noem vijf ..." / "Geef 5 ..." usually asks for 5 out of a longer, open list;
+# a finale question must have exactly 5 valid answers ("Noem de 5 ..." / "Welke 5 ..." are fine)
+OPEN_FINALE = re.compile(r"^\s*(noem|geef|zeg)\s+(5|vijf)\b", re.I)
+
 MAX_QUESTION_CHARS = 220
 MAX_ANSWER_CHARS = 45
 MAX_KEYWORD_CHARS = 24
@@ -210,6 +214,10 @@ def check_texts(clean, report):
 				if key and key in seen:
 					report.error(where, f"antwoord '{a}' staat er twee keer in")
 				seen[key] = a
+
+			if round_type == "Finale" and q["question"] and OPEN_FINALE.match(q["question"]):
+				report.warn(where, "'" + q["question"][:40] + "...' klinkt als 5 uit een open lijst: een finalevraag heeft "
+							"precies 5 juiste antwoorden (bv. 'Welke 5 ...', 'de 5 grootste ...', of 'Buiten A en B: welke 5 ...')")
 
 			if round_type == "Finale" and q["question"]:
 				for a in answers:

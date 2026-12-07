@@ -17,8 +17,8 @@ QUESTIONS_369 = [
 	("Hoeveel spelers staan er per ploeg op een hockeyveld?", "Elf"), ("Wie schilderde de Mona Lisa?", "Leonardo da Vinci"),
 	("Wat is de chemische formule van water?", "H2O"),
 ]
-FINALE = ["Noem de vijf Vlaamse provincies", "Welke oceanen kent u", "Noem vijf zintuigen", "Geef vijf smaken",
-		  "Benoem je vingers", "Noem vijf continenten", "Wat zijn de seizoenen plus feestdagen", "Kleuren van de regenboog",
+FINALE = ["Noem de vijf Vlaamse provincies", "Welke oceanen kent u", "Welke vijf zintuigen", "Welke vijf smaken",
+		  "Benoem je vingers", "Welke vijf continenten", "Wat zijn de seizoenen plus feestdagen", "Kleuren van de regenboog",
 		  "Muzieknoten van de toonladder", "Dagen van de werkweek"]
 
 
@@ -210,3 +210,15 @@ def test_link_check(monkeypatch):
 	assert any("afbeelding 4" in e and "geen afbeelding" in e for e in report.errors)
 	assert len(unreachable) == 10
 	assert any("niet gecontroleerd" in w for w in report.warnings)
+
+
+@pytest.mark.parametrize("question,warned", [
+	("Noem 5 paardenrassen.", True), ("noem vijf Pixar-films", True), ("Geef 5 landen in Europa", True),
+	("Noem de 5 Vlaamse provincies.", False), ("Welke 5 oceanen zijn er?", False),
+	("Buiten de rekstok: welke 5 toestellen zijn er nog bij het turnen voor mannen?", False),
+])
+def test_open_finale_questions_are_flagged(question, warned):
+	draft = good_draft()
+	draft["rounds"]["Finale"][0]["question"] = question
+	report, _ = run(draft)
+	assert any("open lijst" in w for w in map(str, report.warnings)) == warned
