@@ -448,7 +448,7 @@
 											<div class="mb-2">
 												<label class="form-label small">📁 Of upload:</label>
 												<div class="input-group input-group-sm">
-													<input type="file" class="form-control" accept="image/*" 
+													<input type="file" class="form-control" accept="${IMAGE_ACCEPT}" 
 														   onchange="uploadGalerijImage(${index}, ${i}, this)">
 													<button class="btn btn-outline-secondary" type="button" 
 															onclick="this.previousElementSibling.click()">Uploaden</button>
@@ -548,7 +548,7 @@
 								<div class="mb-2">
 									<label class="form-label small">📁 Of upload:</label>
 									<div class="input-group input-group-sm">
-										<input type="file" class="form-control" accept="image/*" 
+										<input type="file" class="form-control" accept="${IMAGE_ACCEPT}" 
 											   onchange="uploadQuestionImage(${index}, this)">
 										<button class="btn btn-outline-secondary" type="button" 
 												onclick="this.previousElementSibling.click()">Uploaden</button>
@@ -614,33 +614,50 @@
 			displayQuestions(questionsData);
 		}
 		
-		function uploadQuestionImage(questionIndex, inputElement) {
+		// Image types the server accepts (iPhone HEIC photos are converted to JPEG
+		// by the phone itself when the picker only allows these types)
+		const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+		const IMAGE_ACCEPT = IMAGE_TYPES.join(',');
+
+		// Upload the chosen file and hand its URL to onDone. The picker's
+		// "Uploaden" button shows progress; the editor stays usable.
+		function uploadImage(inputElement, onDone) {
 			const file = inputElement.files[0];
 			if (!file) return;
-			
+			if (!IMAGE_TYPES.includes(file.type) && !/\.(png|jpe?g|gif|webp)$/i.test(file.name)) {
+				toast('Dit bestandstype kan niet. Gebruik een PNG-, JPG-, GIF- of WEBP-afbeelding.', 'error');
+				inputElement.value = '';
+				return;
+			}
+			if (!currentDirectory) return;
+
 			const formData = new FormData();
 			formData.append('image', file);
-			
-			// Show loading
-			const originalText = inputElement.nextElementSibling.textContent;
-			inputElement.nextElementSibling.textContent = '⏳ Uploaden…';
+
+			const button = inputElement.nextElementSibling;
+			const originalText = button ? button.textContent : '';
+			if (button) { button.textContent = '⏳ Uploaden…'; button.disabled = true; }
 			inputElement.disabled = true;
-			
+
 			api(`/api/sets/${encodeURIComponent(currentDirectory)}/media`, {
 				method: 'POST',
 				body: formData
 			})
 			.then(data => {
-				questionsData[questionIndex].image = data.url;
+				onDone(data.url);
 				displayQuestions(questionsData);
+				toast('Afbeelding geüpload. Vergeet niet op te slaan.', 'success');
 			})
 			.catch(error => {
 				toast('Upload mislukt: ' + error.message, 'error');
-			})
-			.finally(() => {
-				inputElement.nextElementSibling.textContent = originalText;
+				if (button) { button.textContent = originalText; button.disabled = false; }
 				inputElement.disabled = false;
+				inputElement.value = '';
 			});
+		}
+
+		function uploadQuestionImage(questionIndex, inputElement) {
+			uploadImage(inputElement, url => { questionsData[questionIndex].image = url; });
 		}
 		
 		function updateQuestion(index, field, value) {
@@ -697,31 +714,11 @@
 		
 		// Galerij-specific functions
 		function uploadGalerijImage(questionIndex, itemIndex, inputElement) {
-			const file = inputElement.files[0];
-			if (!file) return;
-			
-			// Show loading state
-			const card = inputElement.closest('.card');
-			const originalContent = card.innerHTML;
-			card.innerHTML = '<div class="card-body text-center"><div class="spinner-border" role="status"></div><p class="mt-2">Uploaden...</p></div>';
-			
-			const formData = new FormData();
-			formData.append('image', file);
-			
-			api(`/api/sets/${encodeURIComponent(currentDirectory)}/media`, {
-				method: 'POST',
-				body: formData
-			})
-			.then(data => {
+			uploadImage(inputElement, url => {
 				if (!questionsData[questionIndex].images) {
 					questionsData[questionIndex].images = [];
 				}
-				questionsData[questionIndex].images[itemIndex] = data.url;
-				displayQuestions(questionsData);
-			})
-			.catch(error => {
-				toast('Upload mislukt: ' + error.message, 'error');
-				card.innerHTML = originalContent;
+				questionsData[questionIndex].images[itemIndex] = url;
 			});
 		}
 		
